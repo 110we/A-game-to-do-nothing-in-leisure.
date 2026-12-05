@@ -360,3 +360,19 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* Mobile & Responsive Polish */
+@media (max-width: 720px) {
+  .viewport3d {
+    height: 270px;
+  }
+  .stage3d-hud,
+  .stage3d-layers,
+  .next-step-guide {
+    font-size: 0.76rem;
+  }
+  .stage3d-controls button,
+  .layer-btn {
+    padding: 5px 8px;
+  }
+}

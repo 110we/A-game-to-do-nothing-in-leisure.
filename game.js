@@ -610,6 +610,25 @@ function renderAll() {
   updateSelectedHud(state.currentHost);
   renderNextStepGuide();
   renderAcademy();
+  renderContextQuickBar();
+}
+
+function renderContextQuickBar() {
+  const bar = document.getElementById('contextQuickBar');
+  if (!bar) return;
+  const host = getHost(state.currentHost);
+  const files = Object.keys(host?.files || {});
+  const cmds = [
+    'scan',
+    'netstat',
+    'ps',
+    'ls -la',
+    ...files.slice(0, 2).map((f) => `cat ${f}`),
+    host.id !== 'localhost' ? `traceroute ${host.id}` : 'ifconfig',
+    'loot',
+    'learn 1',
+  ];
+  bar.innerHTML = `<span>快捷命令</span>` + cmds.map((c) => `<button type="button" data-quick-cmd="${c}">${c}</button>`).join('');
 }
 
 function renderNextStepGuide() {
@@ -1334,6 +1353,11 @@ function showVictoryCertificate() {
 
 document.getElementById('closeVictoryBtn')?.addEventListener('click', () => {
   document.getElementById('victoryModal')?.classList.remove('open');
+});
+
+document.getElementById('contextQuickBar')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-quick-cmd]');
+  if (btn) runCommand(btn.dataset.quickCmd);
 });
 
 // Welcome boot log

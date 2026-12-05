@@ -44,7 +44,7 @@
               <div class="trace-track"><i id="traceBar" class="trace-fill"></i></div>
             </div>
             <div class="stage3d-wrap">
-              <div id="viewport3d" class="viewport3d" aria-label="3D 虚构网络靶场"></div>
+              <div id="viewport3d" class="viewport3d" aria-label="3D 虚构网络靶场"><div class="viewport-fallback">正在初始化 3D 赛博靶场与多层防护引擎...</div></div>
               <div class="stage3d-hud">
                 <div id="selectedNodeHud" class="stage3d-status"><b>localhost</b> · 训练终端</div>
                 <div class="stage3d-controls">
@@ -77,7 +77,7 @@
               <div id="output" class="output" role="log" aria-live="polite"></div>
               <form id="commandForm" class="command-line" autocomplete="off"><label for="commandInput">➜</label><input id="commandInput" placeholder="输入 help 查看命令（支持 ↑/↓ 历史与 Tab 补全）..." spellcheck="false" autocapitalize="off"><button type="submit">执行</button></form>
             </div>
-            <div class="quick"><span>快速命令</span><button data-cmd="help">help</button><button data-cmd="教程">教程</button><button data-cmd="scan">scan</button><button data-cmd="ls">ls</button><button data-cmd="map">map</button><button data-cmd="missions">missions</button><button data-cmd="loot">loot</button></div>
+            <div class="quick" id="contextQuickBar"><span>快捷命令</span><button data-cmd="help">help</button><button data-cmd="教程">教程</button><button data-cmd="scan">scan</button><button data-cmd="ls -la">ls -la</button><button data-cmd="netstat">netstat</button><button data-cmd="ifconfig">ifconfig</button><button data-cmd="explain firewall">explain</button></div>
             <div class="hint"><b>新手提示</b><span>拖拽上方 3D 空间旋转视角，点击节点连接；输入 <code>cat briefing.txt</code> 或 <code>教程</code> 开始。</span></div>
           </section>
           <section class="view" id="view-academy">

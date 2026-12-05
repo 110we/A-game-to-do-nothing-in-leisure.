@@ -6,13 +6,13 @@
 
 ## 当前版本
 
-**v1.0.0 — 完整 3D 网络渗透模拟版**
+**v2.0.0 — 零基础全栈 3D 网络渗透与防御教学完整版**
 
-- **三层 3D 虚构子网**：DMZ 外围网（`gateway-01`、`web-portal`、`mail-relay`）→ CorpNet 内网（`auth-api`、`ci-runner`、`file-nas`）→ Core Vault 核心区（`siem-monitor`、`vault-db`），支持横向移动解锁。
-- **交互式 3D 靶场**：基于 Three.js，支持拖拽旋转、滚轮缩放、点击 3D 节点连接、扫描脉冲环、数据流粒子、攻防光束、防御护盾球体与高告警红色警戒灯效。
-- **IDS 告警追踪与隐匿对抗**：支持 `stealth` 隐匿代理与 `clear-logs` 清理痕迹，告警达到 100% 将触发封锁断连。
-- **虚拟文件系统与增强终端**：每台主机内置模拟文件线索（`ls` / `cat`），终端支持 `↑/↓` 历史记录、`Tab` 自动补全与 Web Audio 合成音效。
-- **8 个主线任务、成就系统与本地存档**：浏览器直接运行，零构建依赖。
+- **三层 3D 虚构子网与纵深防御**：DMZ 外围网 → CorpNet 内网 → Core Vault 核心区（共 8 台虚构靶机），支持 **L1 防火墙屏障 / L2 认证访问环 / L3 加密审计盾** 独立透视开关，以及 `全局 / DMZ / CorpNet / Core` 一键切镜。
+- **交互式漏洞验证挑战与通关证书**：每台靶机的 `exploit` 均配有端口/配置/协议实战分析题与原理解析；全网 8 台主机加固后触发 3D 全网脉冲波并颁发通关荣誉证书。
+- **零基础网络学院**：内置 10 门系统课程（IP/CIDR、OSI/TCP、DNS/TLS、端口图鉴、Linux 权限、3D 纵深防御、Web 安全、横向移动、SIEM/IDS、安全伦理）、10 道加分随堂测验与 `explain <术语>` 词典。
+- **完整 Linux + 网络命令行**：支持 `scan/nmap`、`ping`、`traceroute`、`nslookup/dig`、`ifconfig/ip`、`netstat/ss`、`ps`、`env`、`curl`、`ls -la`、`cat`、`grep`、`whoami`、`pwd`、`uname`、`history`、`man`、`learn`、`stealth`、`clear-logs`，并支持 `↑/↓` 历史记录、`Tab` 补全与移动端上下文快捷命令栏。
+- **自动化完整性测试**：运行 `node test_integrity.mjs` 可一键校验课程、测验、词典与 30 个页面 DOM 绑定。
 
 ## 开始游戏
 
