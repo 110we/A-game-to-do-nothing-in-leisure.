@@ -1,0 +1,1175 @@
+import { CyberRange3D } from './scene3d.js';
+import { ACADEMY_LESSONS, QUIZZES, MAN_PAGES } from './academy.js';
+
+const STORAGE_KEY = 'zerotrace_3d_complete_v1';
+
+// Lightweight Web Audio API Cyber SFX (zero external files)
+class CyberSFX {
+  constructor() {
+    this.enabled = true;
+    this.ctx = null;
+  }
+  _ensure() {
+    if (!this.enabled) return null;
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    return this.ctx;
+  }
+  play(freq = 520, duration = 0.08, type = 'sine', gainVal = 0.06) {
+    const ctx = this._ensure();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + duration);
+  }
+  scan() { this.play(420, 0.14, 'triangle', 0.07); setTimeout(() => this.play(680, 0.16, 'sine', 0.05), 80); }
+  ok() { this.play(580, 0.09, 'sine', 0.06); setTimeout(() => this.play(860, 0.12, 'sine', 0.06), 70); }
+  warn() { this.play(220, 0.18, 'sawtooth', 0.05); }
+  alert() { this.play(180, 0.25, 'square', 0.06); setTimeout(() => this.play(140, 0.25, 'square', 0.06), 160); }
+}
+
+const sfx = new CyberSFX();
+
+const RANKS = [
+  { level: 1, name: '网络学徒', xp: 0 },
+  { level: 2, name: '见习侦察员', xp: 120 },
+  { level: 3, name: '安全分析师', xp: 300 },
+  { level: 4, name: '内网渗透员', xp: 550 },
+  { level: 5, name: '红蓝对抗专家', xp: 880 },
+  { level: 6, name: '零号架构师', xp: 1300 },
+];
+
+const INITIAL_HOSTS = [
+  {
+    id: 'localhost',
+    zone: 'LOCAL',
+    label: '训练终端',
+    ip: '10.0.0.1',
+    role: 'player',
+    os: 'ZeroTrace OS 3D v1.0',
+    pos: [0, 0.2, 6.8],
+    visibleByDefault: true,
+    discovered: true,
+    audited: false,
+    exploited: false,
+    defended: true,
+    services: ['sim-shell (本地模拟引擎)'],
+    vuln: null,
+    loot: null,
+    defense: '本地训练终端已启用最小权限隔离。',
+    files: {
+      'briefing.txt': '【行动简报】\n目标：在完全离线的三层虚构靶场（DMZ -> CorpNet -> Core Vault）中完成侦察、审计、验证与防御加固。\n提示：注意右上角 IDS 告警追踪值，必要时使用 stealth 和 clear-logs。',
+    },
+  },
+  // Chapter 1: DMZ
+  {
+    id: 'gateway-01',
+    zone: 'DMZ',
+    label: '边界网关',
+    ip: '10.0.1.1',
+    role: 'gateway',
+    os: 'EdgeOS 4.2 (模拟)',
+    pos: [0, 0.4, 2.2],
+    visibleByDefault: true,
+    discovered: false,
+    audited: false,
+    exploited: false,
+    defended: false,
+    services: ['22/tcp ssh-sim', '80/tcp status-panel'],
+    vuln: '默认测试口令未禁用（CWE-798）',
+    loot: 'FLAG{DMZ_GATEWAY_01} — DMZ 路由表',
+    defense: '禁用默认账户，改用密钥认证并限制管理端口来源 IP。',
+    files: {
+      'routes.conf': 'DMZ_SUBNET=10.0.1.0/24\nHOSTS=web-portal(10.0.1.10), mail-relay(10.0.1.15)\nNEXT_HOP=10.0.2.0/24 (CorpNet)',
+      'flag.txt': '[需验证权限] FLAG{DMZ_GATEWAY_01}',
+    },
+  },
+  {
+    id: 'web-portal',
+    zone: 'DMZ',
+    label: '企业门户',
+    ip: '10.0.1.10',
+    role: 'web',
+    os: 'Alpine Sim 3.19',
+    pos: [-4.6, 0.5, 2.0],
+    visibleByDefault: false,
+    discovered: false,
+    audited: false,
+    exploited: false,
+    defended: false,
+    services: ['443/tcp https-portal', '8080/tcp debug-console'],
+    vuln: '生产环境暴露调试控制台（CWE-489）',
+    loot: 'FLAG{DMZ_WEB_02} — 门户配置快照',
+    defense: '生产环境关闭调试路由，配置严格的反向代理白名单。',
+    files: {
+      'app.env': 'AUTH_ENDPOINT=http://auth-api.corp.local:3000\nDEBUG_MODE=true',
+      'flag.txt': '[需验证权限] FLAG{DMZ_WEB_02}',
+    },
+  },
+  {
+    id: 'mail-relay',
+    zone: 'DMZ',
+    label: '邮件中继',
+    ip: '10.0.1.15',
+    role: 'web',
+    os: 'PostfixSim 3.8',
+    pos: [4.6, 0.5, 2.0],
+    visibleByDefault: false,
+    discovered: false,
+    audited: false,
+    exploited: false,
+    defended: false,
+    services: ['25/tcp smtp-sim', '587/tcp submission'],
+    vuln: '开放中继策略过宽且未校验 SPF（CWE-284）',
+    loot: 'FLAG{DMZ_MAIL_03} — 运维交接备忘录',
+    defense: '限制 SMTP 中继来源网段，启用 SPF/DKIM/DMARC 校验。',
+    files: {
+      'memo.txt': '运维提醒：内网 CI 构建机 ci-runner 已上线，请勿在构建脚本中硬编码凭据。',
+      'flag.txt': '[需验证权限] FLAG{DMZ_MAIL_03}',
+    },
+  },
+  // Chapter 2: CorpNet
+  {
+    id: 'auth-api',
+    zone: 'CorpNet',
+    label: '认证中心',
+    ip: '10.0.2.20',
+    role: 'web',
+    os: 'NodeSim 20 LTS',
+    pos: [-5.2, 0.7, -3.5],
+    visibleByDefault: false,
+    discovered: false,
+    audited: false,
+    exploited: false,
+    defended: false,
+    services: ['3000/tcp auth-api', '9090/tcp metrics'],
+    vuln: '令牌校验未限制签名算法白名单（JWT None Alg）',
+    loot: 'FLAG{CORP_AUTH_04} — 只读审计令牌',
+    defense: '强制指定签名算法白名单，并定期轮换签名密钥。',
+    files: {
+      'jwt.config': 'ALLOWED_ALGS=any (危险配置)\nCORE_VAULT_HOST=vault-db (10.0.9.99)',
+      'flag.txt': '[需验证权限] FLAG{CORP_AUTH_04}',
+    },
+  },
+  {
+    id: 'ci-runner',
+    zone: 'CorpNet',
+    label: '构建节点',
+    ip: '10.0.2.35',
+    role: 'web',
+    os: 'DebianSim 12',
+    pos: [0, 0.7, -3.5],
+    visibleByDefault: false,
+    discovered: false,
+    audited: false,
+    exploited: false,
+    defended: false,
+    services: ['8081/tcp runner-api', '22/tcp ssh-sim'],
+    vuln: '构建日志明文输出临时令牌（CWE-532）',
+    loot: 'FLAG{CORP_CI_05} — 部署流水线清单',
+    defense: '对 CI/CD 机密变量启用自动脱敏与短生命周期 OIDC 令牌。',
+    files: {
+      'pipeline.log': '[INFO] Deploying to Core Vault...\n[WARN] SIEM monitor active at siem-monitor (10.0.9.10)',
+      'flag.txt': '[需验证权限] FLAG{CORP_CI_05}',
+    },
+  },
+  {
+    id: 'file-nas',
+    zone: 'CorpNet',
+    label: '文件存储',
+    ip: '10.0.2.50',
+    role: 'database',
+    os: 'StorageOS Sim 6',
+    pos: [5.2, 0.7, -3.5],
+    visibleByDefault: false,
+    discovered: false,
+    audited: false,
+    exploited: false,
+    defended: false,
+    services: ['445/tcp smb-sim', '2049/tcp nfs-sim'],
+    vuln: '共享目录允许匿名只读挂载（CWE-732）',
+    loot: 'FLAG{CORP_NAS_06} — 架构拓扑归档',
+    defense: '关闭匿名共享访问，按部门实施 RBAC 访问控制与传输加密。',
+    files: {
+      'backup_plan.txt': '每日 03:00 同步至核心密库 vault-db，审计日志由 siem-monitor 汇总。',
+      'flag.txt': '[需验证权限] FLAG{CORP_NAS_06}',
+    },
+  },
+  // Chapter 3: Core Vault
+  {
+    id: 'siem-monitor',
+    zone: 'Core Vault',
+    label: '安全监控',
+    ip: '10.0.9.10',
+    role: 'siem',
+    os: 'GuardSIEM Sim 9',
+    pos: [-3.4, 1.0, -9.2],
+    visibleByDefault: false,
+    discovered: false,
+    audited: false,
+    exploited: false,
+    defended: false,
+    services: ['9200/tcp log-index', '5601/tcp dashboard'],
+    vuln: '告警规则同步接口缺少双向认证（CWE-306）',
+    loot: 'FLAG{CORE_SIEM_07} — IDS 规则白皮书',
+    defense: '为 SIEM 采集与管理接口启用 mTLS 双向认证与只追加存储。',
+    files: {
+      'ids_rules.txt': '高风险操作将触发告警追踪值上升；加固本节点后，告警系统将进入正常基线模式。',
+      'flag.txt': '[需验证权限] FLAG{CORE_SIEM_07}',
+    },
+  },
+  {
+    id: 'vault-db',
+    zone: 'Core Vault',
+    label: '核心密库',
+    ip: '10.0.9.99',
+    role: 'database',
+    os: 'VaultDB Sim 15',
+    pos: [3.4, 1.1, -9.2],
+    visibleByDefault: false,
+    discovered: false,
+    audited: false,
+    exploited: false,
+    defended: false,
+    services: ['5432/tcp db-sim (内网受限)'],
+    vuln: '审计日志未开启且备份表权限过宽（CWE-732）',
+    loot: 'FLAG{ZERO_TRACE_MASTER} — 靶场终极通关证明',
+    defense: '实施最小权限原则、字段级加密与只追加审计日志。',
+    files: {
+      'vault_audit.txt': '核心密库包含全部模拟合规记录。完成加固后即可宣告全网防御闭环达成。',
+      'flag.txt': '[需验证权限] FLAG{ZERO_TRACE_MASTER}',
+    },
+  },
+];
+
+const EDGES = [
+  ['localhost', 'gateway-01'],
+  ['gateway-01', 'web-portal'],
+  ['gateway-01', 'mail-relay'],
+  ['gateway-01', 'ci-runner'],
+  ['web-portal', 'auth-api'],
+  ['mail-relay', 'file-nas'],
+  ['auth-api', 'siem-monitor'],
+  ['ci-runner', 'siem-monitor'],
+  ['ci-runner', 'vault-db'],
+  ['file-nas', 'vault-db'],
+  ['siem-monitor', 'vault-db'],
+];
+
+const MISSIONS = [
+  {
+    id: 'm1',
+    title: '01 · 外围侦察',
+    desc: '输入 scan 扫描 3D 靶场，发现 DMZ 边界网关 gateway-01。',
+    xp: 60,
+    check: (s) => s.hosts.find((h) => h.id === 'gateway-01')?.discovered,
+  },
+  {
+    id: 'm2',
+    title: '02 · 突破边界与复盘',
+    desc: '连接 gateway-01，完成 inspect -> audit -> exploit -> defend 闭环。',
+    xp: 120,
+    check: (s) => s.hosts.find((h) => h.id === 'gateway-01')?.defended,
+  },
+  {
+    id: 'm3',
+    title: '03 · 情报读取',
+    desc: '在任意已连接主机上使用 ls 和 cat 读取虚拟文件线索。',
+    xp: 80,
+    check: (s) => s.filesRead >= 1,
+  },
+  {
+    id: 'm4',
+    title: '04 · 肃清 DMZ 外围网',
+    desc: '完成 web-portal 与 mail-relay 的审计与防御加固。',
+    xp: 180,
+    check: (s) =>
+      s.hosts.find((h) => h.id === 'web-portal')?.defended &&
+      s.hosts.find((h) => h.id === 'mail-relay')?.defended,
+  },
+  {
+    id: 'm5',
+    title: '05 · 隐匿对抗',
+    desc: '开启 stealth 隐匿代理或使用 clear-logs 降低 IDS 告警追踪值。',
+    xp: 100,
+    check: (s) => s.stealthUsed || s.logsCleared >= 1,
+  },
+  {
+    id: 'm6',
+    title: '06 · 横向深入 CorpNet',
+    desc: '发现并加固至少两台 CorpNet 内网主机（auth-api / ci-runner / file-nas）。',
+    xp: 240,
+    check: (s) =>
+      ['auth-api', 'ci-runner', 'file-nas'].filter((id) => s.hosts.find((h) => h.id === id)?.defended).length >= 2,
+  },
+  {
+    id: 'm7',
+    title: '07 · 掌控安全监控',
+    desc: '进入 Core Vault，完成 siem-monitor 的审计、验证与加固。',
+    xp: 260,
+    check: (s) => s.hosts.find((h) => h.id === 'siem-monitor')?.defended,
+  },
+  {
+    id: 'm8',
+    title: '08 · 零号轨迹终章',
+    desc: '完成核心密库 vault-db 的验证与防御加固，通关 3D 渗透靶场。',
+    xp: 360,
+    check: (s) => s.hosts.find((h) => h.id === 'vault-db')?.defended,
+  },
+];
+
+const COMMAND_NAMES = [
+  'help', '教程', 'man', 'learn', 'scan', 'nmap', 'ping', 'traceroute',
+  'ifconfig', 'ip', 'netstat', 'ss', 'curl', 'map', 'connect', 'inspect',
+  'ls', 'cat', 'grep', 'whoami', 'id', 'pwd', 'uname', 'history',
+  'audit', 'exploit', 'defend', 'stealth', 'clear-logs', 'loot', 'missions',
+  'status', 'camera', 'focus', 'clear',
+];
+
+function cloneInitialState() {
+  return {
+    xp: 0,
+    currentHost: 'localhost',
+    trace: 0,
+    stealth: false,
+    stealthUsed: false,
+    logsCleared: 0,
+    filesRead: 0,
+    lockdowns: 0,
+    completedMissions: [],
+    solvedQuizzes: [],
+    loots: [],
+    commandsRun: 0,
+    hosts: INITIAL_HOSTS.map((h) => ({ ...h })),
+  };
+}
+
+let state = loadState();
+let scene3d = null;
+const cmdHistory = [];
+let historyIdx = -1;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return cloneInitialState();
+    const parsed = JSON.parse(raw);
+    const base = cloneInitialState();
+    Object.assign(base, {
+      xp: parsed.xp || 0,
+      currentHost: parsed.currentHost || 'localhost',
+      trace: parsed.trace || 0,
+      stealth: Boolean(parsed.stealth),
+      stealthUsed: Boolean(parsed.stealthUsed),
+      logsCleared: parsed.logsCleared || 0,
+      filesRead: parsed.filesRead || 0,
+      lockdowns: parsed.lockdowns || 0,
+      completedMissions: parsed.completedMissions || [],
+      solvedQuizzes: parsed.solvedQuizzes || [],
+      loots: parsed.loots || [],
+      commandsRun: parsed.commandsRun || 0,
+    });
+    if (Array.isArray(parsed.hosts)) {
+      base.hosts = INITIAL_HOSTS.map((tpl) => {
+        const saved = parsed.hosts.find((x) => x.id === tpl.id);
+        return saved ? { ...tpl, ...saved, files: tpl.files } : { ...tpl };
+      });
+    }
+    return base;
+  } catch {
+    return cloneInitialState();
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function getRankInfo(xp) {
+  let current = RANKS[0];
+  let next = RANKS[1];
+  for (let i = 0; i < RANKS.length; i++) {
+    if (xp >= RANKS[i].xp) {
+      current = RANKS[i];
+      next = RANKS[i + 1] || null;
+    }
+  }
+  return { current, next };
+}
+
+function getHost(id) {
+  return state.hosts.find((h) => h.id === id);
+}
+
+// DOM References
+const outputEl = document.getElementById('output');
+const formEl = document.getElementById('commandForm');
+const inputEl = document.getElementById('commandInput');
+const rankEl = document.getElementById('rank');
+const levelEl = document.getElementById('level');
+const xpBarEl = document.getElementById('xpBar');
+const xpTextEl = document.getElementById('xpText');
+const missionListEl = document.getElementById('missionList');
+const missionCountEl = document.getElementById('missionCount');
+const mapNodesEl = document.getElementById('mapNodes');
+const profileStatsEl = document.getElementById('profileStats');
+const promptHostEl = document.getElementById('promptHost');
+const selectedNodeHudEl = document.getElementById('selectedNodeHud');
+const traceBarEl = document.getElementById('traceBar');
+const traceTextEl = document.getElementById('traceText');
+const stealthTagEl = document.getElementById('stealthTag');
+const soundToggleBtn = document.getElementById('soundToggleBtn');
+const nextStepGuideEl = document.getElementById('nextStepGuide');
+const academyListEl = document.getElementById('academyList');
+const quizListEl = document.getElementById('quizList');
+
+function printLine(text, cls = '') {
+  const div = document.createElement('div');
+  div.className = `line ${cls}`.trim();
+  div.textContent = text;
+  outputEl.appendChild(div);
+  outputEl.scrollTop = outputEl.scrollHeight;
+}
+
+function addTrace(amount) {
+  const factor = state.stealth ? 0.5 : 1.0;
+  const delta = Math.round(amount * factor);
+  state.trace = Math.max(0, Math.min(100, state.trace + delta));
+  if (state.trace >= 100) {
+    state.lockdowns += 1;
+    state.currentHost = 'localhost';
+    state.trace = 45;
+    sfx.alert();
+    printLine('⚠ [IDS 紧急封锁] 告警追踪达到 100%！当前连接已被强制断开，已退回 localhost。', 'danger');
+    printLine('建议：开启 stealth 隐匿代理，并在操作后执行 clear-logs 清理日志痕迹。', 'warn');
+    if (scene3d) scene3d.focusNode('localhost');
+  } else if (state.trace >= 70 && delta > 0) {
+    sfx.warn();
+    printLine(`⚠ 警告：IDS 告警追踪值已升至 ${state.trace}%，请尽快执行 clear-logs！`, 'warn');
+  }
+}
+
+function checkMissions() {
+  let gained = 0;
+  for (const m of MISSIONS) {
+    if (!state.completedMissions.includes(m.id) && m.check(state)) {
+      state.completedMissions.push(m.id);
+      state.xp += m.xp;
+      gained += m.xp;
+      sfx.ok();
+      printLine(`★ 任务完成：${m.title} (+${m.xp} XP)`, 'ok');
+    }
+  }
+  if (gained > 0) saveState();
+}
+
+function renderAll() {
+  const { current, next } = getRankInfo(state.xp);
+  rankEl.textContent = current.name;
+  levelEl.textContent = current.level;
+  const pct = next
+    ? Math.min(100, Math.round(((state.xp - current.xp) / (next.xp - current.xp)) * 100))
+    : 100;
+  xpBarEl.style.width = `${pct}%`;
+  xpTextEl.textContent = next ? `${state.xp} / ${next.xp} XP` : `${state.xp} XP (MAX)`;
+
+  if (promptHostEl) {
+    promptHostEl.textContent = `trainee@zerotrace: ${state.currentHost}${state.stealth ? ' [STEALTH]' : ''}`;
+  }
+
+  if (traceBarEl && traceTextEl) {
+    traceBarEl.style.width = `${state.trace}%`;
+    traceBarEl.className = state.trace >= 70 ? 'trace-fill danger' : state.trace >= 40 ? 'trace-fill warn' : 'trace-fill';
+    traceTextEl.textContent = `IDS 追踪 ${state.trace}%`;
+  }
+
+  if (stealthTagEl) {
+    stealthTagEl.textContent = state.stealth ? '隐匿: ON' : '隐匿: OFF';
+    stealthTagEl.classList.toggle('active', state.stealth);
+  }
+
+  // Missions
+  missionCountEl.textContent = `${state.completedMissions.length} / ${MISSIONS.length} 完成`;
+  missionListEl.innerHTML = MISSIONS.map((m) => {
+    const done = state.completedMissions.includes(m.id);
+    return `<div class="mission-card ${done ? 'done' : ''}">
+      <div><strong>${m.title}</strong><p>${m.desc}</p></div>
+      <span class="badge">${done ? '已完成' : `+${m.xp} XP`}</span>
+    </div>`;
+  }).join('');
+
+  // Map list
+  mapNodesEl.innerHTML = state.hosts
+    .filter((h) => h.discovered || h.visibleByDefault)
+    .map((h) => {
+      const status = h.id === 'localhost'
+        ? '本机'
+        : h.defended
+          ? '已加固'
+          : h.exploited
+            ? '已验证'
+            : h.audited
+              ? '发现风险'
+              : h.discovered
+                ? '已发现'
+                : '未扫描';
+      return `<div class="node-card" data-host="${h.id}">
+        <div class="node-head"><strong>${h.id}</strong><span>${status}</span></div>
+        <small>[${h.zone}] ${h.label} · ${h.ip}</small>
+        <div class="node-actions">
+          <button type="button" data-focus="${h.id}">3D 聚焦</button>
+          <button type="button" data-connect="${h.id}">连接</button>
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  // Profile stats
+  const totalTargets = state.hosts.length - 1;
+  const defendedCount = state.hosts.filter((h) => h.id !== 'localhost' && h.defended).length;
+  const achievements = [
+    { name: '幽灵潜入', ok: defendedCount >= 4 && state.lockdowns === 0 },
+    { name: '全网加固', ok: defendedCount === totalTargets },
+    { name: '证据大师', ok: state.loots.length >= totalTargets },
+    { name: '痕迹清道夫', ok: state.logsCleared >= 3 },
+  ];
+
+  profileStatsEl.innerHTML = `
+    <div class="stat-box"><span>当前等级</span><strong>LV.${current.level} ${current.name}</strong></div>
+    <div class="stat-box"><span>累计经验</span><strong>${state.xp} XP</strong></div>
+    <div class="stat-box"><span>已加固节点</span><strong>${defendedCount} / ${totalTargets}</strong></div>
+    <div class="stat-box"><span>收集证据</span><strong>${state.loots.length} / ${totalTargets}</strong></div>
+    <div class="stat-box"><span>触发封锁</span><strong>${state.lockdowns} 次</strong></div>
+    <div class="stat-box"><span>成就解锁</span><strong>${achievements.filter((a) => a.ok).map((a) => a.name).join(' · ') || '暂无'}</strong></div>
+  `;
+
+  if (scene3d) {
+    scene3d.syncState(state.hosts, state.currentHost, state.trace);
+  }
+  updateSelectedHud(state.currentHost);
+  renderNextStepGuide();
+  renderAcademy();
+}
+
+function renderNextStepGuide() {
+  if (!nextStepGuideEl) return;
+  const gw = getHost('gateway-01');
+  const cur = getHost(state.currentHost);
+  let text = '';
+  let cmd = '';
+  if (!gw.discovered) {
+    text = '第 1 步（侦察）：输入 scan 扫描外围 DMZ 网络，观察 3D 扫描脉冲。';
+    cmd = 'scan';
+  } else if (state.currentHost === 'localhost' && !gw.defended) {
+    text = '第 2 步（连接）：连接到边界网关 gateway-01（或直接点击 3D 节点）。';
+    cmd = 'connect gateway-01';
+  } else if (cur.id !== 'localhost' && !cur.audited) {
+    text = `第 3 步（枚举与审计）：已连接 ${cur.id}，先用 netstat 看端口，再执行 audit 找出薄弱防护层。`;
+    cmd = 'audit';
+  } else if (cur.id !== 'localhost' && !cur.exploited) {
+    text = `第 4 步（验证）：已在 ${cur.id} 发现风险，执行 exploit 验证并获取 Flag。`;
+    cmd = 'exploit';
+  } else if (cur.id !== 'localhost' && !cur.defended) {
+    text = `第 5 步（加固）：执行 defend 修复 ${cur.id}，观察 3D 三层防护护盾闭合！`;
+    cmd = 'defend';
+  } else if (state.hosts.some((h) => !h.discovered)) {
+    text = '进阶探索：已有节点解锁更深子网，执行 scan 发现 CorpNet / Core Vault 新主机！';
+    cmd = 'scan';
+  } else if (state.hosts.some((h) => h.id !== 'localhost' && !h.defended)) {
+    const nextTarget = state.hosts.find((h) => h.id !== 'localhost' && !h.defended);
+    text = `继续加固：前往 ${nextTarget.id} 完成审计、验证与防御闭环。`;
+    cmd = `connect ${nextTarget.id}`;
+  } else {
+    text = '🎉 恭喜！你已完成三层子网全部 8 台主机的渗透测试与 3D 纵深防御加固！';
+    cmd = 'loot';
+  }
+  nextStepGuideEl.innerHTML = `<span><b>新手引导</b> ${text}</span><button type="button" data-quick-run="${cmd}">执行 ${cmd}</button>`;
+}
+
+function renderAcademy() {
+  if (academyListEl) {
+    academyListEl.innerHTML = ACADEMY_LESSONS.map((l) => `
+      <article class="academy-card">
+        <div class="academy-head"><strong>${l.title}</strong><span class="badge">${l.badge}</span></div>
+        <p class="academy-summary">${l.summary}</p>
+        <ul>${l.content.map((c) => `<li>${c}</li>`).join('')}</ul>
+      </article>
+    `).join('');
+  }
+  if (quizListEl) {
+    quizListEl.innerHTML = QUIZZES.map((q) => {
+      const solved = state.solvedQuizzes.includes(q.id);
+      return `<div class="quiz-card ${solved ? 'done' : ''}">
+        <div class="quiz-q"><strong>${q.question}</strong><span class="badge">${solved ? '已通过' : `+${q.xp} XP`}</span></div>
+        <div class="quiz-opts">${q.options.map((opt, idx) =>
+          `<button type="button" data-quiz="${q.id}" data-opt="${idx}" ${solved ? 'disabled' : ''}>${String.fromCharCode(65 + idx)}. ${opt}</button>`
+        ).join('')}</div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function updateSelectedHud(hostId) {
+  if (!selectedNodeHudEl) return;
+  const h = getHost(hostId);
+  if (!h) return;
+  const status = h.id === 'localhost'
+    ? '本地终端'
+    : h.defended
+      ? '已防御加固'
+      : h.exploited
+        ? '漏洞已验证'
+        : h.audited
+          ? '已审计'
+          : h.discovered
+            ? '已侦察'
+            : '未知节点';
+  selectedNodeHudEl.innerHTML = `<b>${h.id}</b> [${h.zone}] · ${h.label} (${h.ip}) · <span>${status}</span>`;
+}
+
+function runCommand(raw) {
+  const cmdLine = raw.trim();
+  if (!cmdLine) return;
+  cmdHistory.push(cmdLine);
+  historyIdx = cmdHistory.length;
+  state.commandsRun += 1;
+  printLine(`➜ ${cmdLine}`, 'cmd');
+
+  const [cmd, ...args] = cmdLine.split(/\s+/);
+  const lower = cmd.toLowerCase();
+  const arg = args.join(' ');
+  const host = getHost(state.currentHost);
+
+  switch (lower) {
+    case 'help':
+      printLine('【ZERO TRACE 3D 完整命令列表】');
+      printLine('  教程 / man <命令> - 新手引导 / 查看单条命令详细用法');
+      printLine('  scan / nmap       - 发出 3D 扫描脉冲，发现当前可达子网节点');
+      printLine('  ping <主机>       - 测试连通性并在 3D 空间发射探测包');
+      printLine('  traceroute <主机> - 追踪跨子网跳点路径并在 3D 中点亮链路');
+      printLine('  ifconfig / ip     - 查看本机或当前主机的虚拟 IP 与子网信息');
+      printLine('  netstat / ss      - 查看当前主机开放的端口与模拟服务');
+      printLine('  curl <主机>       - 模拟 HTTP 请求查看目标服务响应头');
+      printLine('  connect <主机名>  - 连接到指定虚构主机并聚焦 3D 镜头');
+      printLine('  ls / cat / grep   - 浏览、读取或搜索当前主机虚拟文件');
+      printLine('  whoami / pwd / uname / history - 常用 Linux 基础命令');
+      printLine('  audit / exploit / defend - 安全审计 / 漏洞验证 / 3D 防御加固');
+      printLine('  stealth / clear-logs     - 开关隐匿代理 / 清理日志降追踪');
+      printLine('  loot / missions / map / status / clear');
+      break;
+
+    case 'man':
+      if (!arg) {
+        printLine('用法：man <命令名>，例如 man ping 或 man defend', 'warn');
+      } else if (MAN_PAGES[arg.toLowerCase()]) {
+        printLine(MAN_PAGES[arg.toLowerCase()], 'ok');
+      } else {
+        printLine(`未找到 "${arg}" 的手册，输入 help 查看所有命令。`, 'warn');
+      }
+      break;
+
+    case 'whoami':
+    case 'id':
+      printLine(`uid=1000(trainee) gid=1000(zerotrace) host=${host.id} privilege=${host.exploited || host.id === 'localhost' ? 'elevated(sim)' : 'readonly(sim)'}`);
+      break;
+
+    case 'pwd':
+      printLine(`/${host.id}/home/trainee`);
+      break;
+
+    case 'uname':
+      printLine(`${host.os} aarch64-sim GNU/ZeroTrace`);
+      break;
+
+    case 'history':
+      cmdHistory.slice(-15).forEach((c, idx) => printLine(`  ${idx + 1}  ${c}`));
+      break;
+
+    case 'ifconfig':
+    case 'ip':
+      printLine(`eth0: flags=4163<UP,BROADCAST,RUNNING>  mtu 1500`);
+      printLine(`      inet ${host.ip}  netmask 255.255.255.0  zone ${host.zone}`);
+      printLine(`      gateway 10.0.1.1 (gateway-01)`);
+      break;
+
+    case 'netstat':
+    case 'ss':
+      printLine(`Active Internet connections on ${host.id} (${host.ip}):`);
+      host.services.forEach((s) => printLine(`  LISTEN  0.0.0.0:${s}`));
+      break;
+
+    case 'ping': {
+      const target = getHost(arg || state.currentHost);
+      if (!target || (!target.discovered && target.id !== 'localhost')) {
+        printLine(`ping: ${arg}: 目标不可达（请先 scan 侦察）`, 'warn');
+        break;
+      }
+      sfx.scan();
+      if (scene3d && target.id !== state.currentHost) {
+        scene3d.triggerBeam(state.currentHost, target.id, 0x38bdf8);
+      }
+      printLine(`PING ${target.id} (${target.ip}) 56(84) bytes of data.`);
+      printLine(`64 bytes from ${target.ip}: icmp_seq=1 ttl=64 time=1.4 ms`, 'ok');
+      printLine(`64 bytes from ${target.ip}: icmp_seq=2 ttl=64 time=1.2 ms`, 'ok');
+      break;
+    }
+
+    case 'traceroute': {
+      const target = getHost(arg);
+      if (!target || (!target.discovered && target.id !== 'localhost')) {
+        printLine(`traceroute: 未发现目标 "${arg}"，请先 scan。`, 'warn');
+        break;
+      }
+      const hops = ['localhost'];
+      if (target.id !== 'localhost') hops.push('gateway-01');
+      if (target.zone === 'CorpNet' || target.zone === 'Core Vault') {
+        if (target.id !== 'gateway-01') hops.push('ci-runner');
+      }
+      if (target.id !== hops[hops.length - 1]) hops.push(target.id);
+      sfx.scan();
+      if (scene3d) scene3d.triggerPathBeams(hops, 0x52f2c8);
+      printLine(`traceroute to ${target.id} (${target.ip}), ${hops.length} hops:`);
+      hops.forEach((hId, i) => {
+        const h = getHost(hId);
+        printLine(`  ${i + 1}  ${h.id} (${h.ip}) [${h.zone}]  ${(i * 1.3 + 0.8).toFixed(1)} ms`, 'ok');
+      });
+      break;
+    }
+
+    case 'curl': {
+      const target = getHost(arg || state.currentHost);
+      if (!target || (!target.discovered && target.id !== 'localhost')) {
+        printLine(`curl: 无法解析主机 "${arg}"`, 'warn');
+        break;
+      }
+      if (scene3d && target.id !== state.currentHost) {
+        scene3d.triggerBeam(state.currentHost, target.id, 0x52f2c8);
+      }
+      printLine(`HTTP/1.1 200 OK`, 'ok');
+      printLine(`Server: ${target.os}`);
+      printLine(`X-Zone: ${target.zone}`);
+      printLine(`X-Defense-Status: ${target.defended ? 'HARDENED' : 'REVIEW-REQUIRED'}`);
+      break;
+    }
+
+    case 'grep': {
+      const [pattern, fileName] = args;
+      if (!pattern || !fileName) {
+        printLine('用法：grep <关键词> <文件名>，例如 grep FLAG flag.txt', 'warn');
+        break;
+      }
+      if (!host.files || !(fileName in host.files)) {
+        printLine(`grep: ${fileName}: 文件不存在`, 'warn');
+        break;
+      }
+      if (fileName === 'flag.txt' && !host.exploited && host.id !== 'localhost') {
+        printLine('grep: 权限不足，请先 exploit 验证。', 'warn');
+        break;
+      }
+      const matches = host.files[fileName]
+        .split('\n')
+        .filter((l) => l.toLowerCase().includes(pattern.toLowerCase()));
+      if (matches.length === 0) {
+        printLine(`未在 ${fileName} 中匹配到 "${pattern}"。`);
+      } else {
+        matches.forEach((m) => printLine(`  ${m}`, 'ok'));
+      }
+      break;
+    }
+
+    case '教程':
+      printLine('【从零开始的 3D 网络渗透流程】');
+      printLine('1. 输入 scan 扫描外围 DMZ，发现 gateway-01。');
+      printLine('2. 输入 connect gateway-01（或点击 3D 节点）进入目标。');
+      printLine('3. 使用 inspect 查看端口，ls / cat 查看文件线索，audit 审计风险。');
+      printLine('4. 使用 exploit 验证风险并解锁更深层子网，再使用 defend 开启防御护盾！');
+      printLine('5. 注意右上角 IDS 追踪值：高风险操作会增加追踪，可用 stealth 与 clear-logs 控制风险。');
+      break;
+
+    case 'status': {
+      const { current } = getRankInfo(state.xp);
+      printLine(`身份：${current.name} (LV.${current.level}) | 经验：${state.xp} XP | 主机：${state.currentHost} | IDS 追踪：${state.trace}%`);
+      break;
+    }
+
+    case 'map':
+      printLine('已发现的虚构靶场拓扑：');
+      state.hosts
+        .filter((h) => h.discovered || h.visibleByDefault)
+        .forEach((h) => {
+          const mark = h.id === state.currentHost ? '◀ 当前' : '';
+          printLine(`  [${h.zone}] ${h.id} (${h.ip}) — ${h.label} ${mark}`);
+        });
+      break;
+
+    case 'scan':
+    case 'nmap': {
+      sfx.scan();
+      if (scene3d) scene3d.triggerScanPulse(state.currentHost);
+      const newlyFound = [];
+      const gw = getHost('gateway-01');
+      if (!gw.discovered) {
+        gw.discovered = true;
+        newlyFound.push(gw.id);
+      }
+      // DMZ internal hosts unlock after gateway-01 exploit/defend
+      if (gw.exploited || gw.defended) {
+        for (const id of ['web-portal', 'mail-relay']) {
+          const h = getHost(id);
+          if (!h.discovered) { h.discovered = true; newlyFound.push(h.id); }
+        }
+      }
+      // CorpNet unlocks after any DMZ service exploited
+      if (getHost('web-portal').exploited || getHost('mail-relay').exploited) {
+        for (const id of ['auth-api', 'ci-runner', 'file-nas']) {
+          const h = getHost(id);
+          if (!h.discovered) { h.discovered = true; newlyFound.push(h.id); }
+        }
+      }
+      // Core Vault unlocks after any CorpNet host exploited
+      if (['auth-api', 'ci-runner', 'file-nas'].some((id) => getHost(id).exploited)) {
+        for (const id of ['siem-monitor', 'vault-db']) {
+          const h = getHost(id);
+          if (!h.discovered) { h.discovered = true; newlyFound.push(h.id); }
+        }
+      }
+      addTrace(8);
+      if (newlyFound.length > 0) {
+        printLine(`3D 扫描脉冲完成，发现新节点：${newlyFound.join(', ')}`, 'ok');
+      } else {
+        printLine('扫描完成：当前可达网段无新增节点。突破已发现节点可解锁更深层子网。');
+      }
+      break;
+    }
+
+    case 'connect': {
+      if (!arg) {
+        printLine('用法：connect <主机名>，例如 connect gateway-01', 'warn');
+        break;
+      }
+      const target = getHost(arg);
+      if (!target || (!target.discovered && target.id !== 'localhost')) {
+        sfx.warn();
+        printLine(`未找到可达主机 "${arg}"，请先执行 scan 侦察。`, 'warn');
+        break;
+      }
+      const prev = state.currentHost;
+      state.currentHost = target.id;
+      sfx.ok();
+      if (scene3d) {
+        scene3d.triggerBeam(prev, target.id, 0x38bdf8);
+        scene3d.focusNode(target.id);
+      }
+      printLine(`已建立模拟会话 -> ${target.id} (${target.ip}) [${target.zone}]`, 'ok');
+      break;
+    }
+
+    case 'inspect':
+      printLine(`主机：${host.id} (${host.ip}) | 区域：${host.zone} | 系统：${host.os}`);
+      printLine(`开放模拟服务：${host.services.join(', ')}`);
+      break;
+
+    case 'ls': {
+      const names = Object.keys(host.files || {});
+      printLine(names.length ? `目录文件：${names.join('   ')}` : '当前主机无可读文件。');
+      break;
+    }
+
+    case 'cat': {
+      if (!arg) {
+        printLine('用法：cat <文件名>，先用 ls 查看文件列表。', 'warn');
+        break;
+      }
+      if (!host.files || !(arg in host.files)) {
+        printLine(`文件不存在：${arg}`, 'warn');
+        break;
+      }
+      if (arg === 'flag.txt' && !host.exploited && host.id !== 'localhost') {
+        sfx.warn();
+        printLine('权限不足：请先完成 audit 与 exploit 验证后再读取 flag.txt。', 'warn');
+        break;
+      }
+      state.filesRead += 1;
+      printLine(`--- ${host.id}:${arg} ---`, 'ok');
+      host.files[arg].split('\n').forEach((line) => printLine(`  ${line}`));
+      break;
+    }
+
+    case 'audit':
+      if (host.id === 'localhost') {
+        printLine('当前在本机终端，请先 connect 到目标靶机再执行审计。', 'warn');
+        break;
+      }
+      host.audited = true;
+      sfx.scan();
+      if (scene3d) scene3d.triggerBeam('localhost', host.id, 0xf43f5e);
+      addTrace(10);
+      printLine(`安全审计完成 [${host.id}]：发现潜在风险 -> ${host.vuln}`, 'warn');
+      printLine('提示：执行 exploit 验证风险，或直接查看 ls 线索。');
+      break;
+
+    case 'exploit':
+      if (host.id === 'localhost') {
+        printLine('不能对本机执行漏洞验证，请先连接靶机。', 'warn');
+        break;
+      }
+      if (!host.audited) {
+        printLine('请先执行 audit 确认目标风险，再进行模拟验证。', 'warn');
+        break;
+      }
+      host.exploited = true;
+      if (host.loot && !state.loots.includes(host.loot)) {
+        state.loots.push(host.loot);
+      }
+      sfx.ok();
+      if (scene3d) scene3d.triggerBeam('localhost', host.id, 0xf59e0b);
+      addTrace(host.zone === 'Core Vault' ? 28 : 18);
+      printLine(`模拟验证成功 [${host.id}]！已获取证据：${host.loot}`, 'ok');
+      printLine('下一步：运行 defend 加固目标，或运行 scan 探索新解锁的子网。');
+      break;
+
+    case 'defend':
+      if (host.id === 'localhost') {
+        printLine(host.defense);
+        break;
+      }
+      if (!host.audited) {
+        printLine('请先 audit 了解风险后再执行防御加固。', 'warn');
+        break;
+      }
+      host.defended = true;
+      state.trace = Math.max(0, state.trace - 12);
+      sfx.ok();
+      if (scene3d) scene3d.triggerBeam('localhost', host.id, 0x22c55e);
+      printLine(`防御护盾已激活 [${host.id}]：${host.defense}`, 'ok');
+      printLine('IDS 告警追踪值已降低 12%。');
+      break;
+
+    case 'stealth':
+      state.stealth = !state.stealth;
+      if (state.stealth) state.stealthUsed = true;
+      sfx.ok();
+      printLine(`隐匿代理已${state.stealth ? '开启（告警增量减半）' : '关闭'}。`, 'ok');
+      break;
+
+    case 'clear-logs':
+      state.logsCleared += 1;
+      state.trace = Math.max(0, state.trace - 25);
+      sfx.ok();
+      printLine(`已清理 [${host.id}] 的模拟审计痕迹，IDS 追踪值降至 ${state.trace}%。`, 'ok');
+      break;
+
+    case 'loot':
+      if (state.loots.length === 0) {
+        printLine('尚未收集任何任务证据。');
+      } else {
+        printLine(`已收集的模拟证据 (${state.loots.length}/${state.hosts.length - 1})：`);
+        state.loots.forEach((l) => printLine(`  • ${l}`, 'ok'));
+      }
+      break;
+
+    case 'missions':
+      MISSIONS.forEach((m) => {
+        const done = state.completedMissions.includes(m.id) ? '[✓]' : '[ ]';
+        printLine(`${done} ${m.title} — ${m.desc}`);
+      });
+      break;
+
+    case 'camera':
+      if (arg === 'reset' && scene3d) {
+        scene3d.resetCamera();
+        printLine('3D 视角已重置。');
+      }
+      break;
+
+    case 'focus':
+      if (arg && scene3d && getHost(arg)) {
+        scene3d.focusNode(arg);
+        updateSelectedHud(arg);
+        printLine(`3D 镜头已聚焦至 ${arg}。`);
+      } else {
+        printLine('用法：focus <主机名>', 'warn');
+      }
+      break;
+
+    case 'clear':
+      outputEl.innerHTML = '';
+      break;
+
+    default:
+      sfx.warn();
+      printLine(`未知命令 "${cmd}"，输入 help 查看所有可用命令。`, 'warn');
+  }
+
+  checkMissions();
+  saveState();
+  renderAll();
+}
+
+// Init 3D viewport
+const viewportEl = document.getElementById('viewport3d');
+if (viewportEl) {
+  try {
+    scene3d = new CyberRange3D(viewportEl, (hostId) => {
+      updateSelectedHud(hostId);
+      const h = getHost(hostId);
+      if (h && (h.discovered || h.id === 'localhost')) {
+        runCommand(`connect ${hostId}`);
+      } else {
+        printLine(`选中未扫描节点 ${hostId}，请先运行 scan 侦察。`, 'warn');
+      }
+    });
+    scene3d.loadTopology(state.hosts, EDGES);
+  } catch (err) {
+    viewportEl.innerHTML = `<div class="viewport-fallback">3D 视图初始化失败：${err.message}</div>`;
+  }
+}
+
+// Form, History & Tab Autocomplete
+formEl.addEventListener('submit', (e) => {
+  e.preventDefault();
+  runCommand(inputEl.value);
+  inputEl.value = '';
+});
+
+inputEl.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (historyIdx > 0) {
+      historyIdx -= 1;
+      inputEl.value = cmdHistory[historyIdx];
+    }
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (historyIdx < cmdHistory.length - 1) {
+      historyIdx += 1;
+      inputEl.value = cmdHistory[historyIdx];
+    } else {
+      historyIdx = cmdHistory.length;
+      inputEl.value = '';
+    }
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    const val = inputEl.value;
+    const parts = val.split(/\s+/);
+    if (parts.length === 1) {
+      const match = COMMAND_NAMES.find((c) => c.startsWith(parts[0].toLowerCase()));
+      if (match) inputEl.value = match + ' ';
+    } else if (parts[0] === 'connect' || parts[0] === 'focus') {
+      const match = state.hosts
+        .filter((h) => h.discovered || h.id === 'localhost')
+        .map((h) => h.id)
+        .find((id) => id.startsWith(parts[1]));
+      if (match) inputEl.value = `${parts[0]} ${match}`;
+    } else if (parts[0] === 'cat') {
+      const host = getHost(state.currentHost);
+      const match = Object.keys(host?.files || {}).find((f) => f.startsWith(parts[1]));
+      if (match) inputEl.value = `cat ${match}`;
+    }
+  }
+});
+
+document.getElementById('clearBtn')?.addEventListener('click', () => {
+  outputEl.innerHTML = '';
+});
+
+document.getElementById('resetBtn')?.addEventListener('click', () => {
+  if (confirm('确定要重置所有训练进度与 3D 靶场状态吗？')) {
+    localStorage.removeItem(STORAGE_KEY);
+    state = cloneInitialState();
+    outputEl.innerHTML = '';
+    if (scene3d) scene3d.resetCamera();
+    printLine('进度已重置。欢迎回到 ZERO TRACE 3D 完整版靶场！', 'ok');
+    renderAll();
+  }
+});
+
+document.getElementById('camResetBtn')?.addEventListener('click', () => {
+  if (scene3d) scene3d.resetCamera();
+});
+
+soundToggleBtn?.addEventListener('click', () => {
+  sfx.enabled = !sfx.enabled;
+  soundToggleBtn.textContent = sfx.enabled ? '音效: 开' : '音效: 关';
+});
+
+document.querySelectorAll('[data-cmd]').forEach((btn) => {
+  btn.addEventListener('click', () => runCommand(btn.dataset.cmd));
+});
+
+// Sidebar navigation
+document.querySelectorAll('.nav').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`view-${btn.dataset.panel}`)?.classList.add('active');
+  });
+});
+
+// Map node card delegation
+mapNodesEl?.addEventListener('click', (e) => {
+  const focusBtn = e.target.closest('[data-focus]');
+  if (focusBtn && scene3d) {
+    scene3d.focusNode(focusBtn.dataset.focus);
+    updateSelectedHud(focusBtn.dataset.focus);
+  }
+  const connBtn = e.target.closest('[data-connect]');
+  if (connBtn) {
+    runCommand(`connect ${connBtn.dataset.connect}`);
+  }
+});
+
+// Next-step guide quick-run button
+nextStepGuideEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-quick-run]');
+  if (btn) runCommand(btn.dataset.quickRun);
+});
+
+// 3D Defense Layer Toggles (L1 Firewall / L2 Auth / L3 Encryption)
+document.querySelectorAll('[data-layer]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const layer = btn.dataset.layer;
+    const active = !btn.classList.contains('off');
+    btn.classList.toggle('off', active);
+    if (scene3d) scene3d.setDefenseLayerVisibility(layer, !active);
+  });
+});
+
+// Academy Quiz interaction
+quizListEl?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-quiz]');
+  if (!btn) return;
+  const qId = btn.dataset.quiz;
+  const optIdx = Number(btn.dataset.opt);
+  const quiz = QUIZZES.find((q) => q.id === qId);
+  if (!quiz || state.solvedQuizzes.includes(qId)) return;
+  if (optIdx === quiz.answer) {
+    state.solvedQuizzes.push(qId);
+    state.xp += quiz.xp;
+    sfx.ok();
+    printLine(`★ 学院测验通过！(+${quiz.xp} XP)`, 'ok');
+    saveState();
+    renderAll();
+  } else {
+    sfx.warn();
+    btn.classList.add('wrong');
+    printLine('测验回答有误，可以看看上方知识卡片再试一次！', 'warn');
+  }
+});
+
+// Welcome boot log
+printLine('ZERO TRACE 3D 完整版虚拟靶场已就绪 (v1.0.0)。', 'ok');
+printLine('三层子网：DMZ 外围网 → CorpNet 内网 → Core Vault 核心密库。');
+printLine('输入 "cat briefing.txt" 查看行动简报，或输入 "教程" 开始渗透训练。');
+renderAll();
