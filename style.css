@@ -431,3 +431,8 @@
 .mode-card.free{border-color:rgba(167,139,250,.35)}.mode-card.free strong,.mode-card.free b{color:#c4b5fd}
 [hidden]{display:none!important}
 @media(max-width:600px){.mode-cards{grid-template-columns:1fr}.mode-card{min-height:170px;padding:16px}.mode-select{padding:16px}}
+
+
+/* Locked mode affordance */
+.mode-card:disabled { opacity: .42; cursor: not-allowed; filter: grayscale(.35); }
+.mode-card:disabled:hover { transform: none; border-color: inherit; }
