@@ -59,10 +59,16 @@
                 </div>
               </div>
               <div class="stage3d-layers">
-                <span>3D 防护层透视：</span>
-                <button type="button" class="layer-btn l1" data-layer="firewall">L1 防火墙屏障</button>
-                <button type="button" class="layer-btn l2" data-layer="auth">L2 认证访问环</button>
-                <button type="button" class="layer-btn l3" data-layer="encryption">L3 加密审计盾</button>
+                <span>3D 防护层：</span>
+                <button type="button" class="layer-btn l1" data-layer="firewall">L1 防火墙</button>
+                <button type="button" class="layer-btn l2" data-layer="auth">L2 认证环</button>
+                <button type="button" class="layer-btn l3" data-layer="encryption">L3 加密盾</button>
+                <span class="sep">|</span>
+                <span>视角：</span>
+                <button type="button" class="layer-btn cam" data-zone-cam="ALL">全局</button>
+                <button type="button" class="layer-btn cam" data-zone-cam="DMZ">DMZ</button>
+                <button type="button" class="layer-btn cam" data-zone-cam="CorpNet">CorpNet</button>
+                <button type="button" class="layer-btn cam" data-zone-cam="Core Vault">Core</button>
               </div>
             </div>
             <div id="nextStepGuide" class="next-step-guide"></div>
@@ -99,6 +105,15 @@
       </section>
     </main>
     <footer><span>ZERO TRACE <b>·</b> LEARN ETHICALLY</span><span>所有操作均为本地模拟</span></footer>
+  </div>
+  <div id="victoryModal" class="victory-modal" role="dialog" aria-modal="true" aria-label="通关荣誉证书">
+    <div class="victory-card">
+      <p class="eyebrow">ZERO TRACE 3D · COMPLETION CERTIFICATE</p>
+      <h2>🎉 全网 3D 渗透与防御通关！</h2>
+      <p class="muted">你已成功完成 DMZ → CorpNet → Core Vault 全部 8 台主机的侦察、审计、验证与 3D 纵深防御加固。</p>
+      <div id="victoryStats" class="victory-stats"></div>
+      <button type="button" id="closeVictoryBtn" class="victory-close">继续探索靶场</button>
+    </div>
   </div>
   <script type="module" src="game.js"></script>
 </body>

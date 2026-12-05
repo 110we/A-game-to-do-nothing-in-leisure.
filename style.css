@@ -268,3 +268,95 @@
   border-color: #f43f5e;
   color: #fda4af;
 }
+
+/* Interactive Exploit Challenge & Victory Certificate Modal */
+.layer-btn.cam {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.stage3d-layers .sep {
+  color: rgba(148, 163, 184, 0.35);
+}
+
+.challenge-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+
+.challenge-options button {
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  font-family: monospace;
+  cursor: pointer;
+}
+
+.challenge-options button:hover {
+  background: rgba(245, 158, 11, 0.3);
+}
+
+.victory-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 9, 15, 0.82);
+  backdrop-filter: blur(6px);
+  display: none;
+  place-items: center;
+  padding: 16px;
+  z-index: 999;
+}
+
+.victory-modal.open {
+  display: grid;
+}
+
+.victory-card {
+  width: min(460px, 100%);
+  background: linear-gradient(160deg, #0b1622, #071019);
+  border: 1px solid rgba(82, 242, 200, 0.55);
+  border-radius: 16px;
+  padding: 24px;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+}
+
+.victory-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.victory-stats > div {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.victory-stats span {
+  display: block;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+
+.victory-stats strong {
+  color: #52f2c8;
+  font-size: 1rem;
+}
+
+.victory-close {
+  background: #52f2c8;
+  color: #061018;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-weight: 700;
+  cursor: pointer;
+}

@@ -407,6 +407,30 @@ export class CyberRange3D {
     this.autoRotate = true;
   }
 
+  focusZone(zone) {
+    this.autoRotate = false;
+    if (zone === 'DMZ') {
+      this.desiredTarget.set(0, 0.4, 2.0);
+      this.desiredSpherical = { theta: 0.35, phi: 1.05, radius: 13 };
+    } else if (zone === 'CorpNet') {
+      this.desiredTarget.set(0, 0.7, -3.5);
+      this.desiredSpherical = { theta: 0.45, phi: 1.02, radius: 14 };
+    } else if (zone === 'Core Vault') {
+      this.desiredTarget.set(0, 1.0, -9.2);
+      this.desiredSpherical = { theta: 0.25, phi: 1.0, radius: 12 };
+    } else {
+      this.resetCamera();
+    }
+  }
+
+  triggerVictoryWave() {
+    let delay = 0;
+    for (const id of this.nodes.keys()) {
+      setTimeout(() => this.triggerScanPulse(id), delay);
+      delay += 140;
+    }
+  }
+
   triggerScanPulse(fromId = 'localhost') {
     const entry = this.nodes.get(fromId);
     const origin = entry ? entry.group.position.clone() : new THREE.Vector3(0, 0, 0);

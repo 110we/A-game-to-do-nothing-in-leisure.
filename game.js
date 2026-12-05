@@ -328,6 +328,57 @@ const MISSIONS = [
   },
 ];
 
+const EXPLOIT_CHALLENGES = {
+  'gateway-01': {
+    prompt: '【验证挑战 · gateway-01】根据 netstat/inspect，哪一个端口是 SSH 远程管理通道？',
+    options: ['22', '80', '443'],
+    answer: '22',
+    explain: '22/tcp 是 SSH 标准端口，若保留默认测试口令会导致边界网关失守。',
+  },
+  'web-portal': {
+    prompt: '【验证挑战 · web-portal】生产环境误暴露的调试控制台位于哪个端口？',
+    options: ['443', '8080', '53'],
+    answer: '8080',
+    explain: '8080/tcp 暴露了 debug-console，生产环境必须关闭或限制白名单。',
+  },
+  'mail-relay': {
+    prompt: '【验证挑战 · mail-relay】SMTP 邮件中继服务的经典明文传输端口是？',
+    options: ['25', '3306', '22'],
+    answer: '25',
+    explain: '25/tcp 是 SMTP 标准端口，开放中继易被滥发钓鱼邮件。',
+  },
+  'auth-api': {
+    prompt: '【验证挑战 · auth-api】jwt.config 未限制算法时，最典型的绕过算法名是？',
+    options: ['none', 'rsa256', 'aes'],
+    answer: 'none',
+    explain: 'JWT None Algorithm 缺陷允许伪造无签名令牌，必须强制校验算法白名单。',
+  },
+  'ci-runner': {
+    prompt: '【验证挑战 · ci-runner】CI/CD 构建日志泄露机密（CWE-532）的根治方案是？',
+    options: ['自动脱敏与短生命周期令牌', '把日志改名为 txt', '关闭网络'],
+    answer: '自动脱敏与短生命周期令牌',
+    explain: '对机密变量做日志脱敏并改用 OIDC 短效令牌可彻底消除硬编码泄露风险。',
+  },
+  'file-nas': {
+    prompt: '【验证挑战 · file-nas】SMB 文件共享服务的标准端口是？',
+    options: ['445', '80', '5432'],
+    answer: '445',
+    explain: '445/tcp 为 SMB 服务端口，严禁允许匿名挂载或暴露公网。',
+  },
+  'siem-monitor': {
+    prompt: '【验证挑战 · siem-monitor】防止管理接口被伪造请求，推荐启用哪种双向认证？',
+    options: ['mtls', 'http', 'telnet'],
+    answer: 'mtls',
+    explain: 'mTLS（双向 TLS）同时校验客户端与服务端证书，是零信任内网的核心。',
+  },
+  'vault-db': {
+    prompt: '【验证挑战 · vault-db】核心密库 VaultDB 监听的数据库端口是？',
+    options: ['5432', '25', '8080'],
+    answer: '5432',
+    explain: '5432/tcp 为数据库服务端口，必须配合最小权限、字段加密与只追加审计日志。',
+  },
+};
+
 const COMMAND_NAMES = [
   'help', '教程', 'man', 'learn', 'explain', 'scan', 'nmap', 'ping', 'traceroute',
   'nslookup', 'dig', 'ifconfig', 'ip', 'netstat', 'ss', 'ps', 'env', 'curl',
@@ -979,7 +1030,7 @@ function runCommand(raw) {
       printLine('提示：执行 exploit 验证风险，或直接查看 ls 线索。');
       break;
 
-    case 'exploit':
+    case 'exploit': {
       if (host.id === 'localhost') {
         printLine('不能对本机执行漏洞验证，请先连接靶机。', 'warn');
         break;
@@ -988,16 +1039,43 @@ function runCommand(raw) {
         printLine('请先执行 audit 确认目标风险，再进行模拟验证。', 'warn');
         break;
       }
+      if (host.exploited) {
+        printLine(`主机 ${host.id} 已完成验证，可直接运行 defend 加固。`, 'ok');
+        break;
+      }
+      const ch = EXPLOIT_CHALLENGES[host.id];
+      if (ch && arg.toLowerCase() !== ch.answer.toLowerCase()) {
+        if (arg) {
+          sfx.warn();
+          addTrace(6);
+          printLine(`验证答案 "${arg}" 不正确（IDS 追踪 +6%），请重新选择！`, 'warn');
+        }
+        printLine(ch.prompt, 'ok');
+        const box = document.createElement('div');
+        box.className = 'challenge-options';
+        ch.options.forEach((opt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = opt;
+          btn.addEventListener('click', () => runCommand(`exploit ${opt}`));
+          box.appendChild(btn);
+        });
+        outputEl.appendChild(box);
+        outputEl.scrollTop = outputEl.scrollHeight;
+        break;
+      }
       host.exploited = true;
       if (host.loot && !state.loots.includes(host.loot)) {
         state.loots.push(host.loot);
       }
       sfx.ok();
       if (scene3d) scene3d.triggerBeam('localhost', host.id, 0xf59e0b);
-      addTrace(host.zone === 'Core Vault' ? 28 : 18);
+      addTrace(host.zone === 'Core Vault' ? 24 : 16);
+      if (ch) printLine(`原理解析：${ch.explain}`, 'ok');
       printLine(`模拟验证成功 [${host.id}]！已获取证据：${host.loot}`, 'ok');
       printLine('下一步：运行 defend 加固目标，或运行 scan 探索新解锁的子网。');
       break;
+    }
 
     case 'defend':
       if (host.id === 'localhost') {
@@ -1014,6 +1092,10 @@ function runCommand(raw) {
       if (scene3d) scene3d.triggerBeam('localhost', host.id, 0x22c55e);
       printLine(`防御护盾已激活 [${host.id}]：${host.defense}`, 'ok');
       printLine('IDS 告警追踪值已降低 12%。');
+      if (state.hosts.filter((h) => h.id !== 'localhost').every((h) => h.defended)) {
+        if (scene3d) scene3d.triggerVictoryWave();
+        showVictoryCertificate();
+      }
       break;
 
     case 'stealth':
@@ -1227,6 +1309,31 @@ quizListEl?.addEventListener('click', (e) => {
     btn.classList.add('wrong');
     printLine('测验回答有误，可以看看上方知识卡片再试一次！', 'warn');
   }
+});
+
+// 3D Zone Camera Presets
+document.querySelectorAll('[data-zone-cam]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (scene3d) scene3d.focusZone(btn.dataset.zoneCam);
+  });
+});
+
+function showVictoryCertificate() {
+  const modal = document.getElementById('victoryModal');
+  const stats = document.getElementById('victoryStats');
+  if (!modal || !stats) return;
+  const { current } = getRankInfo(state.xp);
+  stats.innerHTML = `
+    <div><span>最终头衔</span><strong>LV.${current.level} ${current.name}</strong></div>
+    <div><span>总经验值</span><strong>${state.xp} XP</strong></div>
+    <div><span>学院测验</span><strong>${state.solvedQuizzes.length} / ${QUIZZES.length}</strong></div>
+    <div><span>触发封锁</span><strong>${state.lockdowns} 次</strong></div>
+  `;
+  modal.classList.add('open');
+}
+
+document.getElementById('closeVictoryBtn')?.addEventListener('click', () => {
+  document.getElementById('victoryModal')?.classList.remove('open');
 });
 
 // Welcome boot log
