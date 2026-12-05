@@ -30,6 +30,12 @@
 
 两种模式共用同一套本地虚构靶场、模拟命令与防御系统；所有动作均离线运行，不会连接或扫描真实设备。
 
+## 独立实战实验室
+
+新增 5 个本地离线案例，训练对象级访问控制、会话校验、敏感信息暴露、输入验证与安全配置。案例主题参考公开训练项目 OWASP Juice Shop、OWASP WebGoat 和 PortSwigger Web Security Academy；本项目的案例、证据、选项与结果均为原创模拟内容，不连接外部靶机。
+
+终端命令：`practice list` 查看实验；`practice start <编号或ID>` 开始；`practice inspect` 查看证据；`practice submit A/B/C` 提交判断并获得原理解释、修复建议和经验。
+
 ## 游戏命令
 
 | 命令 | 作用 |
@@ -46,6 +52,10 @@
 | `loot` | 查看任务证据 |
 | `defend` | 查看修复建议 |
 | `missions` | 查看任务列表 |
+| `practice list` | 查看离线实战实验 |
+| `practice start <编号或ID>` | 开始一项实验 |
+| `practice inspect` | 查看证据与问题 |
+| `practice submit A/B/C` | 提交判断并复盘 |
 | `clear` | 清空终端显示 |
 
 ## 开发原则
