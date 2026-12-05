@@ -12,14 +12,22 @@
   <div class="shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="ZERO TRACE 首页"><span class="brand-mark">ZT</span><span>ZERO TRACE<small>网络安全模拟训练场</small></span></a>
-      <div class="top-actions"><span class="online"><i></i> LOCAL SIMULATION</span><button id="resetBtn" class="ghost" title="重置游戏进度">重置</button></div>
+      <div class="top-actions"><span class="online"><i></i> LOCAL SIMULATION</span><button id="changeModeBtn" class="ghost" type="button">切换模式</button><button id="resetBtn" class="ghost" title="重置游戏进度">重置</button></div>
     </header>
     <main>
       <section class="hero">
         <div><p class="eyebrow">TRAINING PROGRAM / 001</p><h1>从零开始，<em>探索数字世界。</em></h1><p class="sub">这里的一切都是虚构靶场。学习、观察、验证，再理解如何防御。</p></div>
         <div class="rank-card"><span>当前身份</span><strong id="rank">网络学徒</strong><div class="level">LV.<b id="level">1</b></div><div class="xp-track"><i id="xpBar"></i></div><small id="xpText">0 / 100 XP</small></div>
       </section>
-      <section class="dashboard">
+      <section class="mode-select" id="modeSelect">
+        <p class="eyebrow">CHOOSE YOUR EXPERIENCE</p><h2>选择游戏模式</h2>
+        <p class="mode-lead">两种模式共用同一座虚构靶场，但拥有不同规则。</p>
+        <div class="mode-cards">
+          <button type="button" class="mode-card" data-mode-choice="teaching"><small>01 / LEARN</small><strong>教学模式</strong><span>从基础命令开始，跟随引导学习侦察、审计、验证与防御。每一步都有说明和知识讲解。</span><b>循序渐进 · 新手推荐 →</b></button>
+          <button type="button" class="mode-card free" data-mode-choice="free"><small>02 / EXPLORE</small><strong>自由模式</strong><span>开放全部虚构节点，自选目标与行动顺序。可以跳过步骤、尝试不同路线和隐藏结果。</span><b>不设固定路线 · 自由探索 →</b></button>
+        </div>
+      </section>
+      <section class="dashboard" id="gameDashboard" hidden>
         <aside class="sidebar">
           <div class="panel-title">训练菜单 <span>MENU</span></div>
           <button class="nav active" data-panel="terminal"><b>⌘</b> 终端训练</button>
