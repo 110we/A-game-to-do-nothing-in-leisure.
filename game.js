@@ -775,7 +775,7 @@ function runCommand(raw) {
     case 'nslookup':
     case 'dig': {
       const target = getHost(arg || state.currentHost);
-      if (!target || (!target.discovered && target.id !== 'localhost')) {
+      if (!target) {
         printLine(`** server can't find ${arg}.zerotrace.local: NXDOMAIN`, 'warn');
         break;
       }
@@ -831,8 +831,8 @@ function runCommand(raw) {
 
     case 'ping': {
       const target = getHost(arg || state.currentHost);
-      if (!target || (!target.discovered && target.id !== 'localhost')) {
-        printLine(`ping: ${arg}: 目标不可达（请先 scan 侦察）`, 'warn');
+      if (!target) {
+        printLine(`ping: 靶场中不存在目标 ${arg}`, 'warn');
         break;
       }
       sfx.scan();
@@ -847,8 +847,8 @@ function runCommand(raw) {
 
     case 'traceroute': {
       const target = getHost(arg);
-      if (!target || (!target.discovered && target.id !== 'localhost')) {
-        printLine(`traceroute: 未发现目标 "${arg}"，请先 scan。`, 'warn');
+      if (!target) {
+        printLine(`traceroute: 靶场中不存在目标 "${arg}"。`, 'warn');
         break;
       }
       const hops = ['localhost'];
@@ -869,8 +869,8 @@ function runCommand(raw) {
 
     case 'curl': {
       const target = getHost(arg || state.currentHost);
-      if (!target || (!target.discovered && target.id !== 'localhost')) {
-        printLine(`curl: 无法解析主机 "${arg}"`, 'warn');
+      if (!target) {
+        printLine(`curl: 靶场中不存在主机 "${arg}"`, 'warn');
         break;
       }
       if (scene3d && target.id !== state.currentHost) {
@@ -943,25 +943,11 @@ function runCommand(raw) {
         gw.discovered = true;
         newlyFound.push(gw.id);
       }
-      // DMZ internal hosts unlock after gateway-01 exploit/defend
-      if (gw.exploited || gw.defended) {
-        for (const id of ['web-portal', 'mail-relay']) {
-          const h = getHost(id);
-          if (!h.discovered) { h.discovered = true; newlyFound.push(h.id); }
-        }
-      }
-      // CorpNet unlocks after any DMZ service exploited
-      if (getHost('web-portal').exploited || getHost('mail-relay').exploited) {
-        for (const id of ['auth-api', 'ci-runner', 'file-nas']) {
-          const h = getHost(id);
-          if (!h.discovered) { h.discovered = true; newlyFound.push(h.id); }
-        }
-      }
-      // Core Vault unlocks after any CorpNet host exploited
-      if (['auth-api', 'ci-runner', 'file-nas'].some((id) => getHost(id).exploited)) {
-        for (const id of ['siem-monitor', 'vault-db']) {
-          const h = getHost(id);
-          if (!h.discovered) { h.discovered = true; newlyFound.push(h.id); }
+      // 自由探索：扫描可发现整个虚构靶场，不以剧情进度锁定节点。
+      for (const h of state.hosts) {
+        if (h.id !== 'localhost' && !h.discovered) {
+          h.discovered = true;
+          newlyFound.push(h.id);
         }
       }
       addTrace(8);
@@ -979,11 +965,12 @@ function runCommand(raw) {
         break;
       }
       const target = getHost(arg);
-      if (!target || (!target.discovered && target.id !== 'localhost')) {
+      if (!target) {
         sfx.warn();
-        printLine(`未找到可达主机 "${arg}"，请先执行 scan 侦察。`, 'warn');
+        printLine(`靶场中不存在主机 "${arg}"。输入 map 查看可选目标。`, 'warn');
         break;
       }
+      target.discovered = true;
       const prev = state.currentHost;
       state.currentHost = target.id;
       sfx.ok();
@@ -1055,8 +1042,7 @@ function runCommand(raw) {
         break;
       }
       if (!host.audited) {
-        printLine('请先执行 audit 确认目标风险，再进行模拟验证。', 'warn');
-        break;
+        printLine('提示：你跳过了审计阶段。直接验证可能缺少线索，但仍可继续。', 'warn');
       }
       if (host.exploited) {
         printLine(`主机 ${host.id} 已完成验证，可直接运行 defend 加固。`, 'ok');
@@ -1102,8 +1088,7 @@ function runCommand(raw) {
         break;
       }
       if (!host.audited) {
-        printLine('请先 audit 了解风险后再执行防御加固。', 'warn');
-        break;
+        printLine('你选择了直接加固：未审计的风险可能仍有遗漏。', 'warn');
       }
       host.defended = true;
       state.trace = Math.max(0, state.trace - 12);
