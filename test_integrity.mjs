@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { ACADEMY_LESSONS, QUIZZES, GLOSSARY, MAN_PAGES } from './academy.js';
+import { PRACTICE_LABS, getPracticeLab } from './practice-labs.js';
 
 const html = fs.readFileSync('./index.html', 'utf8');
 const gameJs = fs.readFileSync('./game.js', 'utf8');
@@ -40,3 +41,10 @@ assert.match(gameJs, /自由实践/);
 assert.match(gameJs, /教学模式：请先运行 audit/);
 assert.match(gameJs, /教学模式：请先完成 audit 风险审计和 exploit 验证/);
 console.log('PASS: teaching and free-play mode checks.');
+
+assert.equal(PRACTICE_LABS.length, 5);
+assert.equal(new Set(PRACTICE_LABS.map((lab) => lab.id)).size, 5);
+for (const lab of PRACTICE_LABS) { assert.ok(lab.evidence.length >= 3); assert.ok(lab.answer >= 0 && lab.answer < lab.options.length); assert.ok(lab.explanation && lab.remediation && lab.flag); assert.equal(getPracticeLab(lab.id), lab); }
+assert.match(gameJs, /case 'practice'/);
+assert.match(gameJs, /completedPracticeLabs/);
+console.log('PASS: 5 offline practice labs and command integration.');
