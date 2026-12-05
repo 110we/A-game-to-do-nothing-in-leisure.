@@ -389,6 +389,7 @@ const COMMAND_NAMES = [
 
 function cloneInitialState() {
   return {
+    mode: null,
     xp: 0,
     currentHost: 'localhost',
     trace: 0,
@@ -417,6 +418,7 @@ function loadState() {
     const parsed = JSON.parse(raw);
     const base = cloneInitialState();
     Object.assign(base, {
+      mode: parsed.mode === 'free' ? 'free' : parsed.mode === 'teaching' ? 'teaching' : null,
       xp: parsed.xp || 0,
       currentHost: parsed.currentHost || 'localhost',
       trace: parsed.trace || 0,
@@ -463,6 +465,8 @@ function getHost(id) {
 }
 
 // DOM References
+const modeSelectEl = document.getElementById('modeSelect');
+const gameDashboardEl = document.getElementById('gameDashboard');
 const outputEl = document.getElementById('output');
 const formEl = document.getElementById('commandForm');
 const inputEl = document.getElementById('commandInput');
@@ -525,6 +529,9 @@ function checkMissions() {
 }
 
 function renderAll() {
+  const chosen = Boolean(state.mode);
+  if (modeSelectEl) modeSelectEl.hidden = chosen;
+  if (gameDashboardEl) gameDashboardEl.hidden = !chosen;
   const { current, next } = getRankInfo(state.xp);
   rankEl.textContent = current.name;
   levelEl.textContent = current.level;
@@ -943,11 +950,30 @@ function runCommand(raw) {
         gw.discovered = true;
         newlyFound.push(gw.id);
       }
-      // 自由探索：扫描可发现整个虚构靶场，不以剧情进度锁定节点。
-      for (const h of state.hosts) {
-        if (h.id !== 'localhost' && !h.discovered) {
-          h.discovered = true;
-          newlyFound.push(h.id);
+      if (state.mode === 'free') {
+        for (const h of state.hosts) {
+          if (h.id !== 'localhost' && !h.discovered) { h.discovered = true; newlyFound.push(h.id); }
+        }
+      } else {
+        const gw = getHost('gateway-01');
+        if (!gw.discovered) { gw.discovered = true; newlyFound.push(gw.id); }
+        if (gw.defended) {
+          for (const id of ['web-portal', 'mail-relay']) {
+            const h = getHost(id);
+            if (!h.discovered) { h.discovered = true; newlyFound.push(id); }
+          }
+        }
+        if (['web-portal', 'mail-relay'].some((id) => getHost(id).defended)) {
+          for (const id of ['auth-api', 'ci-runner', 'file-nas']) {
+            const h = getHost(id);
+            if (!h.discovered) { h.discovered = true; newlyFound.push(id); }
+          }
+        }
+        if (['auth-api', 'ci-runner', 'file-nas'].some((id) => getHost(id).defended)) {
+          for (const id of ['siem-monitor', 'vault-db']) {
+            const h = getHost(id);
+            if (!h.discovered) { h.discovered = true; newlyFound.push(id); }
+          }
         }
       }
       addTrace(8);
@@ -968,6 +994,10 @@ function runCommand(raw) {
       if (!target) {
         sfx.warn();
         printLine(`靶场中不存在主机 "${arg}"。输入 map 查看可选目标。`, 'warn');
+        break;
+      }
+      if (state.mode === 'teaching' && !target.discovered && target.id !== 'localhost') {
+        printLine('教学模式：请先通过 scan 发现当前章节的目标。', 'warn');
         break;
       }
       target.discovered = true;
@@ -1041,9 +1071,11 @@ function runCommand(raw) {
         printLine('不能对本机执行漏洞验证，请先连接靶机。', 'warn');
         break;
       }
-      if (!host.audited) {
-        printLine('提示：你跳过了审计阶段。直接验证可能缺少线索，但仍可继续。', 'warn');
+      if (state.mode === 'teaching' && !host.audited) {
+        printLine('教学模式：请先运行 audit 学习识别风险，再进行验证。', 'warn');
+        break;
       }
+      if (!host.audited) printLine('你跳过了审计阶段，直接尝试验证。', 'warn');
       if (host.exploited) {
         printLine(`主机 ${host.id} 已完成验证，可直接运行 defend 加固。`, 'ok');
         break;
@@ -1087,9 +1119,11 @@ function runCommand(raw) {
         printLine(host.defense);
         break;
       }
-      if (!host.audited) {
-        printLine('你选择了直接加固：未审计的风险可能仍有遗漏。', 'warn');
+      if (state.mode === 'teaching' && (!host.audited || !host.exploited)) {
+        printLine('教学模式：请先完成 audit 风险审计和 exploit 验证，再进行加固。', 'warn');
+        break;
       }
+      if (!host.audited || !host.exploited) printLine('你选择了跳过部分检查直接加固。', 'warn');
       host.defended = true;
       state.trace = Math.max(0, state.trace - 12);
       sfx.ok();
@@ -1230,6 +1264,26 @@ document.getElementById('clearBtn')?.addEventListener('click', () => {
   outputEl.innerHTML = '';
 });
 
+document.querySelectorAll('[data-mode-choice]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.modeChoice;
+    state = cloneInitialState();
+    state.mode = mode;
+    if (mode === 'free') state.hosts.forEach((h) => { if (h.id !== 'localhost') h.discovered = true; });
+    saveState();
+    renderAll();
+    printLine(mode === 'teaching'
+      ? '教学模式已启动：跟随新手引导逐步学习，每个章节都会解释操作原理。'
+      : '自由模式已启动：全部虚构节点开放，目标与行动顺序由你决定。', 'ok');
+  });
+});
+document.getElementById('changeModeBtn')?.addEventListener('click', () => {
+  if (!confirm('切换模式将重新开始当前模式的进度。确定继续吗？')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  state = cloneInitialState();
+  renderAll();
+});
+
 document.getElementById('resetBtn')?.addEventListener('click', () => {
   if (confirm('确定要重置所有训练进度与 3D 靶场状态吗？')) {
     localStorage.removeItem(STORAGE_KEY);
@@ -1356,7 +1410,7 @@ document.getElementById('fullscreen3dBtn')?.addEventListener('click', () => {
 });
 
 // Welcome boot log
-printLine('ZERO TRACE 3D 完整版虚拟靶场已就绪 (v1.0.0)。', 'ok');
+printLine('ZERO TRACE 3D 虚拟靶场已就绪。请先选择教学模式或自由模式。', 'ok');
 printLine('三层子网：DMZ 外围网 → CorpNet 内网 → Core Vault 核心密库。');
 printLine('输入 "cat briefing.txt" 查看行动简报，或输入 "教程" 开始渗透训练。');
 renderAll();
