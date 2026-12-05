@@ -1360,6 +1360,16 @@ document.getElementById('contextQuickBar')?.addEventListener('click', (e) => {
   if (btn) runCommand(btn.dataset.quickCmd);
 });
 
+document.getElementById('fullscreen3dBtn')?.addEventListener('click', () => {
+  const wrap = document.getElementById('stage3dWrap');
+  if (!wrap) return;
+  if (!document.fullscreenElement) {
+    wrap.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+});
+
 // Welcome boot log
 printLine('ZERO TRACE 3D 完整版虚拟靶场已就绪 (v1.0.0)。', 'ok');
 printLine('三层子网：DMZ 外围网 → CorpNet 内网 → Core Vault 核心密库。');

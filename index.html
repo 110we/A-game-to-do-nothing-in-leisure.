@@ -43,7 +43,13 @@
               <span id="traceText">IDS 追踪 0%</span>
               <div class="trace-track"><i id="traceBar" class="trace-fill"></i></div>
             </div>
-            <div class="stage3d-wrap">
+            <div class="stage3d-wrap" id="stage3dWrap">
+              <div class="stage3d-legend" aria-hidden="true">
+                <span><i style="background:#52f2c8"></i>已发现</span>
+                <span><i style="background:#f43f5e"></i>发现风险</span>
+                <span><i style="background:#f59e0b"></i>已验证</span>
+                <span><i style="background:#22c55e"></i>已加固</span>
+              </div>
               <div id="viewport3d" class="viewport3d" aria-label="3D 虚构网络靶场"><div class="viewport-fallback">正在初始化 3D 赛博靶场与多层防护引擎...</div></div>
               <div class="stage3d-hud">
                 <div id="selectedNodeHud" class="stage3d-status"><b>localhost</b> · 训练终端</div>
@@ -69,6 +75,7 @@
                 <button type="button" class="layer-btn cam" data-zone-cam="DMZ">DMZ</button>
                 <button type="button" class="layer-btn cam" data-zone-cam="CorpNet">CorpNet</button>
                 <button type="button" class="layer-btn cam" data-zone-cam="Core Vault">Core</button>
+                <button type="button" class="layer-btn cam" id="fullscreen3dBtn">全屏 3D</button>
               </div>
             </div>
             <div id="nextStepGuide" class="next-step-guide"></div>

@@ -376,3 +376,45 @@
     padding: 5px 8px;
   }
 }
+
+/* 3D Legend Overlay & Fullscreen Mode */
+.stage3d-legend {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(6, 11, 16, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  pointer-events: none;
+}
+
+.stage3d-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stage3d-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.stage3d-wrap:fullscreen {
+  display: flex;
+  flex-direction: column;
+  background: #060b10;
+}
+
+.stage3d-wrap:fullscreen .viewport3d {
+  flex: 1;
+  height: auto;
+}

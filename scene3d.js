@@ -13,9 +13,11 @@ export class CyberRange3D {
     this.links = [];
     this.pulses = [];
     this.beams = [];
+    this.shockwaves = [];
     this.packets = [];
     this.barrierWalls = [];
     this.selectedId = null;
+    this.hoveredId = null;
     this.connectedId = null;
     this.traceLevel = 0;
 
@@ -208,11 +210,13 @@ export class CyberRange3D {
         coreGeo = new THREE.BoxGeometry(1.08, 1.45, 1.08);
       }
 
+      const rackTex = this._createServerTexture(host.role);
       const coreMat = new THREE.MeshStandardMaterial({
         color,
+        map: rackTex,
         emissive: color,
-        emissiveIntensity: 0.38,
-        metalness: 0.45,
+        emissiveIntensity: 0.42,
+        metalness: 0.5,
         roughness: 0.25,
       });
       const core = new THREE.Mesh(coreGeo, coreMat);
@@ -311,6 +315,27 @@ export class CyberRange3D {
         speed: 0.16 + Math.random() * 0.18,
       });
     }
+  }
+
+  _createServerTexture(role) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#0b1824';
+    ctx.fillRect(0, 0, 128, 128);
+    // Horizontal server blade slots & LEDs
+    for (let y = 10; y < 118; y += 16) {
+      ctx.fillStyle = 'rgba(255,255,255,0.12)';
+      ctx.fillRect(10, y, 108, 9);
+      ctx.fillStyle = role === 'database' ? '#38bdf8' : role === 'siem' ? '#f43f5e' : '#52f2c8';
+      ctx.fillRect(14, y + 2, 12, 5);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(34, y + 3, 76, 3);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
 
   _createLabel(title, subtitle, borderHex = 0x52f2c8) {
@@ -462,6 +487,23 @@ export class CyberRange3D {
     const line = new THREE.Line(geo, mat);
     this.scene.add(line);
     this.beams.push({ mesh: line, age: 0, maxAge: 1.0 });
+    this.triggerShockwave(toId, colorHex);
+  }
+
+  triggerShockwave(hostId, colorHex = 0x52f2c8) {
+    const entry = this.nodes.get(hostId);
+    if (!entry) return;
+    const geo = new THREE.SphereGeometry(0.5, 16, 12);
+    const mat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.copy(entry.group.position);
+    this.scene.add(mesh);
+    this.shockwaves.push({ mesh, age: 0, maxAge: 0.75 });
   }
 
   triggerPathBeams(hopIds, colorHex = 0x38bdf8) {
@@ -513,13 +555,30 @@ export class CyberRange3D {
       this.desiredSpherical.radius = Math.max(7, Math.min(34, this.desiredSpherical.radius + e.deltaY * 0.012));
     }, { passive: false });
 
-    window.addEventListener('resize', () => {
+    dom.addEventListener('pointermove', (e) => {
+      if (this.isDragging) return;
+      const rect = dom.getBoundingClientRect();
+      this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const meshes = [];
+      for (const entry of this.nodes.values()) {
+        if (entry.group.visible) meshes.push(entry.core);
+      }
+      const hits = this.raycaster.intersectObjects(meshes, false);
+      this.hoveredId = hits.length > 0 ? hits[0].object.userData.hostId : null;
+      dom.style.cursor = this.hoveredId ? 'pointer' : 'grab';
+    });
+
+    const handleResize = () => {
       const w = this.container.clientWidth || 640;
       const h = this.container.clientHeight || 360;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
-    });
+    };
+    window.addEventListener('resize', handleResize);
+    document.addEventListener('fullscreenchange', () => setTimeout(handleResize, 60));
   }
 
   _handleClick(e) {
@@ -566,10 +625,11 @@ export class CyberRange3D {
     for (const [id, entry] of this.nodes.entries()) {
       entry.group.position.y = entry.baseY + Math.sin(elapsed * 1.8 + entry.phase) * 0.12;
       entry.core.rotation.y += dt * (id === this.connectedId ? 1.1 : 0.4);
+      entry.coreMat.emissiveIntensity = id === this.hoveredId ? 0.85 : id === this.connectedId ? 0.6 : 0.4;
       entry.fwRing.rotation.z -= dt * 0.7;
       entry.authRing.rotation.z += dt * 1.05;
       if (entry.encDome.visible) entry.encDome.rotation.y += dt * 0.35;
-      const scale = id === this.connectedId ? 1.15 + Math.sin(elapsed * 4) * 0.05 : 1.0;
+      const scale = id === this.connectedId || id === this.hoveredId ? 1.18 + Math.sin(elapsed * 4) * 0.05 : 1.0;
       entry.fwRing.scale.setScalar(scale);
     }
 
@@ -602,6 +662,20 @@ export class CyberRange3D {
         this.beams.splice(i, 1);
       } else {
         b.mesh.material.opacity = 1 - progress;
+      }
+    }
+
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const sw = this.shockwaves[i];
+      sw.age += dt;
+      const progress = sw.age / sw.maxAge;
+      if (progress >= 1) {
+        this.scene.remove(sw.mesh);
+        this.shockwaves.splice(i, 1);
+      } else {
+        const s = 1 + progress * 4.2;
+        sw.mesh.scale.setScalar(s);
+        sw.mesh.material.opacity = (1 - progress) * 0.85;
       }
     }
 
