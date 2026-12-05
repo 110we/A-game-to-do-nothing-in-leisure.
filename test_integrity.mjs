@@ -54,7 +54,7 @@ assert.match(gameJs, /teachingGraduated/);
 assert.match(gameJs, /checkTeachingGraduation/);
 assert.match(gameJs, /state\.solvedQuizzes\.length === QUIZZES\.length/);
 assert.match(gameJs, /state\.completedPracticeLabs\.length === PRACTICE_LABS\.length/);
-assert.match(gameJs, /data-mode-choice=\\"free\\"/);
+assert.match(gameJs, /data-mode-choice="free"/);
 assert.match(gameJs, /applyServerStress/);
 assert.match(gameJs, /case 'flood'/);
 assert.match(gameJs, /case 'reboot'/);
