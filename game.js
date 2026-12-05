@@ -561,7 +561,7 @@ function renderAll() {
 
   // Map list
   mapNodesEl.innerHTML = state.hosts
-    .filter((h) => h.discovered || h.visibleByDefault)
+    .filter((h) => h.id !== 'localhost' || h.visibleByDefault)
     .map((h) => {
       const status = h.id === 'localhost'
         ? '本机'
@@ -724,13 +724,13 @@ function runCommand(raw) {
     case 'help':
       printLine('【ZERO TRACE 3D 完整命令列表】');
       printLine('  教程 / man <命令> - 新手引导 / 查看单条命令详细用法');
-      printLine('  scan / nmap       - 发出 3D 扫描脉冲，发现当前可达子网节点');
+      printLine('  scan / nmap       - 发出 3D 扫描脉冲，发现全部虚构靶场节点');
       printLine('  ping <主机>       - 测试连通性并在 3D 空间发射探测包');
       printLine('  traceroute <主机> - 追踪跨子网跳点路径并在 3D 中点亮链路');
       printLine('  ifconfig / ip     - 查看本机或当前主机的虚拟 IP 与子网信息');
       printLine('  netstat / ss      - 查看当前主机开放的端口与模拟服务');
       printLine('  curl <主机>       - 模拟 HTTP 请求查看目标服务响应头');
-      printLine('  connect <主机名>  - 连接到指定虚构主机并聚焦 3D 镜头');
+      printLine('  connect <主机名>  - 直接连接任意已知虚构主机，不要求先扫描');
       printLine('  ls / cat / grep   - 浏览、读取或搜索当前主机虚拟文件');
       printLine('  whoami / pwd / uname / history - 常用 Linux 基础命令');
       printLine('  audit / exploit / defend - 安全审计 / 漏洞验证 / 3D 防御加固');
@@ -913,8 +913,8 @@ function runCommand(raw) {
       printLine('1. 输入 scan 扫描外围 DMZ，发现 gateway-01。');
       printLine('2. 输入 connect gateway-01（或点击 3D 节点）进入目标。');
       printLine('3. 使用 inspect 查看端口，ls / cat 查看文件线索，audit 审计风险。');
-      printLine('4. 使用 exploit 验证风险并解锁更深层子网，再使用 defend 开启防御护盾！');
-      printLine('5. 注意右上角 IDS 追踪值：高风险操作会增加追踪，可用 stealth 与 clear-logs 控制风险。');
+      printLine('4. 自由选择 exploit、defend 或其他命令；不强制按固定顺序行动。');
+      printLine('5. 任务仅供参考。跳过步骤、尝试不同路线都是允许的，操作会产生不同结果。');
       break;
 
     case 'status': {
@@ -924,7 +924,7 @@ function runCommand(raw) {
     }
 
     case 'map':
-      printLine('已发现的虚构靶场拓扑：');
+      printLine('虚构靶场全景（未发现节点也可直接尝试连接）：');
       state.hosts
         .filter((h) => h.discovered || h.visibleByDefault)
         .forEach((h) => {
