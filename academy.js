@@ -250,4 +250,6 @@ export const MAN_PAGES = {
   defend: 'defend — 应用安全修复方案，闭合 3D 三层防护护盾并降低追踪值。',
   stealth: 'stealth — 开关隐匿代理模式，使高风险操作的 IDS 追踪增量减半。',
   'clear-logs': 'clear-logs — 清理当前主机模拟审计痕迹，降低 IDS 告警追踪值。',
+  flood: 'flood — 高强度本地压力模拟，会令当前脆弱虚构服务器立即崩溃；仅作用于游戏内靶机。',
+  reboot: 'reboot <主机名> — 恢复已崩溃的虚构服务器；重启后稳定性只有 35%，需要谨慎操作。',
 };
