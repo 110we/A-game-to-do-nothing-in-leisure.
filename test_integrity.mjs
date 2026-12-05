@@ -29,9 +29,14 @@ console.log(`PASS: ${ACADEMY_LESSONS.length} lessons, ${QUIZZES.length} quizzes,
 // 3. Verify the two independent game modes and their rules.
 assert.match(html, /data-mode-choice="teaching"/);
 assert.match(html, /data-mode-choice="free"/);
+assert.match(html, /剧情教学模式/);
+assert.match(html, /自由实践模式/);
 assert.match(gameJs, /mode: null/);
 assert.match(gameJs, /state\.mode === 'free'/);
 assert.match(gameJs, /state\.mode === 'teaching'/);
+assert.match(gameJs, /TEACHING_STORY/);
+assert.match(gameJs, /showTeachingStory\('localhost'\)/);
+assert.match(gameJs, /自由实践/);
 assert.match(gameJs, /教学模式：请先运行 audit/);
 assert.match(gameJs, /教学模式：请先完成 audit 风险审计和 exploit 验证/);
 console.log('PASS: teaching and free-play mode checks.');
