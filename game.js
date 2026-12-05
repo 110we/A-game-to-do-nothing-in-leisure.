@@ -385,12 +385,13 @@ const COMMAND_NAMES = [
   'nslookup', 'dig', 'ifconfig', 'ip', 'netstat', 'ss', 'ps', 'env', 'curl',
   'map', 'connect', 'inspect', 'ls', 'cat', 'grep', 'whoami', 'id', 'pwd',
   'uname', 'history', 'audit', 'exploit', 'defend', 'stealth', 'clear-logs',
-  'loot', 'missions', 'status', 'camera', 'focus', 'clear',
+  'loot', 'missions', 'status', 'camera', 'focus', 'clear', 'flood', 'reboot',
 ];
 
 function cloneInitialState() {
   return {
     mode: null,
+    teachingGraduated: false,
     storySeen: [],
     activePracticeLab: null,
     completedPracticeLabs: [],
@@ -406,7 +407,7 @@ function cloneInitialState() {
     solvedQuizzes: [],
     loots: [],
     commandsRun: 0,
-    hosts: INITIAL_HOSTS.map((h) => ({ ...h })),
+    hosts: INITIAL_HOSTS.map((h) => ({ ...h, stability: 100, offline: false })),
   };
 }
 
@@ -422,7 +423,8 @@ function loadState() {
     const parsed = JSON.parse(raw);
     const base = cloneInitialState();
     Object.assign(base, {
-      mode: parsed.mode === 'free' ? 'free' : parsed.mode === 'teaching' ? 'teaching' : null,
+      mode: parsed.mode === 'free' && parsed.teachingGraduated ? 'free' : parsed.mode === 'teaching' ? 'teaching' : null,
+      teachingGraduated: Boolean(parsed.teachingGraduated),
       storySeen: Array.isArray(parsed.storySeen) ? parsed.storySeen : [],
       activePracticeLab: typeof parsed.activePracticeLab === 'string' ? parsed.activePracticeLab : null,
       completedPracticeLabs: Array.isArray(parsed.completedPracticeLabs) ? parsed.completedPracticeLabs : [],
@@ -442,7 +444,7 @@ function loadState() {
     if (Array.isArray(parsed.hosts)) {
       base.hosts = INITIAL_HOSTS.map((tpl) => {
         const saved = parsed.hosts.find((x) => x.id === tpl.id);
-        return saved ? { ...tpl, ...saved, files: tpl.files } : { ...tpl };
+        return saved ? { ...tpl, ...saved, stability: Number.isFinite(saved.stability) ? saved.stability : 100, offline: Boolean(saved.offline), files: tpl.files } : { ...tpl, stability: 100, offline: false };
       });
     }
     return base;
@@ -521,6 +523,21 @@ function addTrace(amount) {
   }
 }
 
+function checkTeachingGraduation() {
+  const allHostsHardened = state.hosts.filter((h) => h.id !== 'localhost').every((h) => h.defended);
+  const passed = allHostsHardened && state.solvedQuizzes.length === QUIZZES.length && state.completedPracticeLabs.length === PRACTICE_LABS.length;
+  if (state.mode === 'teaching' && passed && !state.teachingGraduated) { state.teachingGraduated = true; sfx.ok(); printLine('🎓 教学毕业考核通过！8 个章节全部加固、10 道学院测验与 5 项实验全部完成。自由实践模式现已解锁。', 'ok'); saveState(); }
+}
+
+function applyServerStress(host, amount, reason) {
+  if (!host || host.id === 'localhost' || host.offline) return;
+  const actual = Math.max(1, Math.round(amount * (state.stealth ? 0.6 : 1)));
+  host.stability = Math.max(0, (Number.isFinite(host.stability) ? host.stability : 100) - actual);
+  printLine(`服务器稳定性：${host.stability}%（${reason}）`, host.stability <= 30 ? 'warn' : 'muted');
+  if (host.stability === 0) { host.offline = true; state.currentHost = 'localhost'; state.lockdowns += 1; state.trace = Math.max(state.trace, 65); sfx.alert(); printLine(`☠ ${host.id} 服务器崩溃！模拟服务已停止，本轮无法继续访问该节点。`, 'danger'); printLine('输入 reboot ' + host.id + '，以受限恢复模式重启（稳定性仅恢复至 35%）。', 'warn'); if (scene3d) scene3d.focusNode('localhost'); }
+  else if (host.stability <= 30) printLine('⚠ 服务器已进入脆弱状态：避免高负载操作，优先完成检查与加固。', 'warn');
+}
+
 function checkMissions() {
   let gained = 0;
   for (const m of MISSIONS) {
@@ -532,12 +549,14 @@ function checkMissions() {
       printLine(`★ 任务完成：${m.title} (+${m.xp} XP)`, 'ok');
     }
   }
+  checkTeachingGraduation();
   if (gained > 0) saveState();
 }
 
 function renderAll() {
   const chosen = Boolean(state.mode);
   if (modeSelectEl) modeSelectEl.hidden = chosen;
+  document.querySelectorAll('[data-mode-choice="free"]').forEach((btn) => { btn.disabled = !state.teachingGraduated; btn.title = state.teachingGraduated ? '教学毕业考核已通过，可以进入自由实践。' : '先完成全部教学章节、10 道学院测验和 5 项离线实验，才能解锁。'; btn.classList.toggle('locked', !state.teachingGraduated); });
   if (gameDashboardEl) gameDashboardEl.hidden = !chosen;
   const { current, next } = getRankInfo(state.xp);
   rankEl.textContent = current.name;
@@ -1070,6 +1089,7 @@ function runCommand(raw) {
         printLine(`靶场中不存在主机 "${arg}"。输入 map 查看可选目标。`, 'warn');
         break;
       }
+      if (target.offline) { printLine('目标服务器已宕机。请回到 localhost 执行 reboot ' + target.id + '。', 'danger'); break; }
       if (state.mode === 'teaching' && !target.discovered && target.id !== 'localhost') {
         printLine('教学模式：请先通过 scan 发现当前章节的目标。', 'warn');
         break;
@@ -1088,7 +1108,9 @@ function runCommand(raw) {
     }
 
     case 'inspect':
-      printLine(`主机：${host.id} (${host.ip}) | 区域：${host.zone} | 系统：${host.os}`);
+      if (host.offline) { printLine('目标服务器已宕机，请执行 reboot <主机名>。', 'danger'); break; }
+      applyServerStress(host, 2, '轻量检查');
+      printLine(`主机：${host.id} (${host.ip}) | 区域：${host.zone} | 系统：${host.os} | 稳定性：${host.stability}%`);
       printLine(`开放模拟服务：${host.services.join(', ')}`);
       break;
 
@@ -1133,6 +1155,8 @@ function runCommand(raw) {
         printLine('当前在本机终端，请先 connect 到目标靶机再执行审计。', 'warn');
         break;
       }
+      if (host.offline) { printLine('服务器已宕机，无法审计。', 'danger'); break; }
+      applyServerStress(host, 8, '安全审计');
       host.audited = true;
       sfx.scan();
       if (scene3d) scene3d.triggerBeam('localhost', host.id, 0xf43f5e);
@@ -1146,6 +1170,7 @@ function runCommand(raw) {
         printLine('不能对本机执行漏洞验证，请先连接靶机。', 'warn');
         break;
       }
+      if (host.offline) { printLine('服务器已宕机，无法继续验证。', 'danger'); break; }
       if (state.mode === 'teaching' && !host.audited) {
         printLine('教学模式：请先运行 audit 学习识别风险，再进行验证。', 'warn');
         break;
@@ -1159,6 +1184,7 @@ function runCommand(raw) {
       if (ch && arg.toLowerCase() !== ch.answer.toLowerCase()) {
         if (arg) {
           sfx.warn();
+          applyServerStress(host, 12, '错误验证尝试');
           addTrace(6);
           printLine(`验证答案 "${arg}" 不正确（IDS 追踪 +6%），请重新选择！`, 'warn');
         }
@@ -1176,6 +1202,8 @@ function runCommand(raw) {
         outputEl.scrollTop = outputEl.scrollHeight;
         break;
       }
+      applyServerStress(host, 22, '漏洞验证负载');
+      if (host.offline) break;
       host.exploited = true;
       if (host.loot && !state.loots.includes(host.loot)) {
         state.loots.push(host.loot);
@@ -1194,12 +1222,14 @@ function runCommand(raw) {
         printLine(host.defense);
         break;
       }
+      if (host.offline) { printLine('服务器已宕机，请先 reboot 恢复。', 'danger'); break; }
       if (state.mode === 'teaching' && (!host.audited || !host.exploited)) {
         printLine('教学模式：请先完成 audit 风险审计和 exploit 验证，再进行加固。', 'warn');
         break;
       }
       if (!host.audited || !host.exploited) printLine('你选择了跳过部分检查直接加固。', 'warn');
       host.defended = true;
+      host.stability = Math.min(100, host.stability + 18);
       state.trace = Math.max(0, state.trace - 12);
       sfx.ok();
       if (scene3d) scene3d.triggerBeam('localhost', host.id, 0x22c55e);
@@ -1210,6 +1240,22 @@ function runCommand(raw) {
         showVictoryCertificate();
       }
       break;
+
+    case 'flood':
+      if (host.id === 'localhost') { printLine('请先连接一个虚构靶机，再运行 flood。', 'warn'); break; }
+      if (host.offline) { printLine('目标已宕机。', 'danger'); break; }
+      printLine('☠ 高强度压力模拟启动：脆弱服务器无法承受瞬时负载！', 'danger');
+      applyServerStress(host, 100, '高强度压力模拟');
+      break;
+
+    case 'reboot': {
+      const target = getHost(arg);
+      if (!target || target.id === 'localhost') { printLine('用法：reboot <虚构主机名>', 'warn'); break; }
+      if (!target.offline) { printLine('目标仍在线，无需恢复。', 'muted'); break; }
+      target.offline = false; target.stability = 35; target.audited = false; target.exploited = false; target.defended = false; target.discovered = true;
+      printLine(`恢复模式启动：${target.id} 已重启，但稳定性仅 35%，请谨慎操作。`, 'warn');
+      break;
+    }
 
     case 'stealth':
       state.stealth = !state.stealth;
@@ -1268,6 +1314,7 @@ function runCommand(raw) {
   }
 
   checkMissions();
+  checkTeachingGraduation();
   saveState();
   renderAll();
 }
@@ -1342,7 +1389,10 @@ document.getElementById('clearBtn')?.addEventListener('click', () => {
 document.querySelectorAll('[data-mode-choice]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const mode = btn.dataset.modeChoice;
+    if (mode === 'free' && !state.teachingGraduated) { printLine('自由实践尚未解锁：请先完成教学模式全部 8 台主机加固、10 道学院测验和 5 项离线实验。', 'warn'); return; }
+    const graduated = state.teachingGraduated;
     state = cloneInitialState();
+    state.teachingGraduated = graduated;
     state.mode = mode;
     if (mode === 'free') state.hosts.forEach((h) => { if (h.id !== 'localhost') h.discovered = true; });
     saveState();
@@ -1356,10 +1406,8 @@ document.querySelectorAll('[data-mode-choice]').forEach((btn) => {
   });
 });
 document.getElementById('changeModeBtn')?.addEventListener('click', () => {
-  if (!confirm('切换模式将重新开始当前模式的进度。确定继续吗？')) return;
-  localStorage.removeItem(STORAGE_KEY);
-  state = cloneInitialState();
-  renderAll();
+  if (!confirm('切换模式将重新开始当前模式的进度，但保留教学毕业资格。确定继续吗？')) return;
+  const graduated = state.teachingGraduated; state = cloneInitialState(); state.teachingGraduated = graduated; saveState(); renderAll();
 });
 
 document.getElementById('resetBtn')?.addEventListener('click', () => {
@@ -1438,6 +1486,7 @@ quizListEl?.addEventListener('click', (e) => {
     state.xp += quiz.xp;
     sfx.ok();
     printLine(`★ 学院测验通过！(+${quiz.xp} XP)`, 'ok');
+    checkTeachingGraduation();
     saveState();
     renderAll();
   } else {
