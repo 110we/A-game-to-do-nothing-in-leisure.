@@ -48,3 +48,15 @@ for (const lab of PRACTICE_LABS) { assert.ok(lab.evidence.length >= 3); assert.o
 assert.match(gameJs, /case 'practice'/);
 assert.match(gameJs, /completedPracticeLabs/);
 console.log('PASS: 5 offline practice labs and command integration.');
+
+// 4. Teaching graduation gate and fragile local-server simulation.
+assert.match(gameJs, /teachingGraduated/);
+assert.match(gameJs, /checkTeachingGraduation/);
+assert.match(gameJs, /state\.solvedQuizzes\.length === QUIZZES\.length/);
+assert.match(gameJs, /state\.completedPracticeLabs\.length === PRACTICE_LABS\.length/);
+assert.match(gameJs, /data-mode-choice=\\"free\\"/);
+assert.match(gameJs, /applyServerStress/);
+assert.match(gameJs, /case 'flood'/);
+assert.match(gameJs, /case 'reboot'/);
+assert.match(gameJs, /服务器崩溃/);
+console.log('PASS: teaching graduation gate and fragile-server failure/recovery checks.');
