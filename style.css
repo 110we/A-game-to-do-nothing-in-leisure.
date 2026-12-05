@@ -418,3 +418,16 @@
   flex: 1;
   height: auto;
 }
+
+
+/* Teaching / free mode selector */
+.mode-select{margin:22px 0 28px;padding:22px;border:1px solid rgba(82,242,200,.22);border-radius:16px;background:linear-gradient(145deg,rgba(12,24,36,.94),rgba(6,12,19,.96))}
+.mode-select h2{margin:4px 0 6px;font-size:1.45rem}.mode-lead{margin:0;color:#94a3b8;font-size:.9rem}
+.mode-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}
+.mode-card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-height:205px;padding:20px;text-align:left;color:#e2f1f8;background:rgba(56,189,248,.06);border:1px solid rgba(56,189,248,.28);border-radius:13px;cursor:pointer;transition:transform .2s,border-color .2s}
+.mode-card:hover{transform:translateY(-3px);border-color:#52f2c8}.mode-card strong{font-size:1.35rem;color:#52f2c8}
+.mode-card span{font-size:.88rem;line-height:1.7;color:#b8c7d5}.mode-card b{margin-top:auto;font-size:.84rem;color:#7dd3fc}
+.mode-card small{font: .72rem monospace;letter-spacing:.12em;color:#94a3b8}
+.mode-card.free{border-color:rgba(167,139,250,.35)}.mode-card.free strong,.mode-card.free b{color:#c4b5fd}
+[hidden]{display:none!important}
+@media(max-width:600px){.mode-cards{grid-template-columns:1fr}.mode-card{min-height:170px;padding:16px}.mode-select{padding:16px}}
