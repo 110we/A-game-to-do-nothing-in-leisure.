@@ -1,5 +1,5 @@
 import { CyberRange3D } from './scene3d.js';
-import { ACADEMY_LESSONS, QUIZZES, MAN_PAGES } from './academy.js';
+import { ACADEMY_LESSONS, QUIZZES, MAN_PAGES, GLOSSARY } from './academy.js';
 
 const STORAGE_KEY = 'zerotrace_3d_complete_v1';
 
@@ -329,11 +329,11 @@ const MISSIONS = [
 ];
 
 const COMMAND_NAMES = [
-  'help', '教程', 'man', 'learn', 'scan', 'nmap', 'ping', 'traceroute',
-  'ifconfig', 'ip', 'netstat', 'ss', 'curl', 'map', 'connect', 'inspect',
-  'ls', 'cat', 'grep', 'whoami', 'id', 'pwd', 'uname', 'history',
-  'audit', 'exploit', 'defend', 'stealth', 'clear-logs', 'loot', 'missions',
-  'status', 'camera', 'focus', 'clear',
+  'help', '教程', 'man', 'learn', 'explain', 'scan', 'nmap', 'ping', 'traceroute',
+  'nslookup', 'dig', 'ifconfig', 'ip', 'netstat', 'ss', 'ps', 'env', 'curl',
+  'map', 'connect', 'inspect', 'ls', 'cat', 'grep', 'whoami', 'id', 'pwd',
+  'uname', 'history', 'audit', 'exploit', 'defend', 'stealth', 'clear-logs',
+  'loot', 'missions', 'status', 'camera', 'focus', 'clear',
 ];
 
 function cloneInitialState() {
@@ -678,6 +678,57 @@ function runCommand(raw) {
       }
       break;
 
+    case 'learn': {
+      const num = Number(arg);
+      if (!num || num < 1 || num > ACADEMY_LESSONS.length) {
+        printLine(`用法：learn <1-${ACADEMY_LESSONS.length}>，例如 learn 1（或在左侧点击「网络学院」）`, 'warn');
+        ACADEMY_LESSONS.forEach((l) => printLine(`  ${l.num}. ${l.title}`));
+        break;
+      }
+      const lesson = ACADEMY_LESSONS[num - 1];
+      printLine(`【${lesson.title}】`, 'ok');
+      printLine(`简介：${lesson.summary}`);
+      lesson.content.forEach((c) => printLine(`  ${c}`));
+      break;
+    }
+
+    case 'explain': {
+      const key = arg.toLowerCase();
+      if (!key || !GLOSSARY[key]) {
+        printLine(`用法：explain <术语>，支持：${Object.keys(GLOSSARY).join(', ')}`, 'warn');
+      } else {
+        printLine(GLOSSARY[key], 'ok');
+      }
+      break;
+    }
+
+    case 'nslookup':
+    case 'dig': {
+      const target = getHost(arg || state.currentHost);
+      if (!target || (!target.discovered && target.id !== 'localhost')) {
+        printLine(`** server can't find ${arg}.zerotrace.local: NXDOMAIN`, 'warn');
+        break;
+      }
+      printLine(`Server:   10.0.1.1 (ZeroTrace DNS Sim)`);
+      printLine(`Name:     ${target.id}.zerotrace.local`, 'ok');
+      printLine(`Address:  ${target.ip}  [${target.zone}]`, 'ok');
+      break;
+    }
+
+    case 'ps':
+      printLine(`  PID TTY      CMD (${host.id})`);
+      printLine(`    1 ?        /sbin/init-sim`);
+      host.services.forEach((s, i) => printLine(`  ${100 + i * 12} ?        /usr/sbin/${s}`));
+      break;
+
+    case 'env':
+      printLine(`USER=trainee`);
+      printLine(`HOST=${host.id}`);
+      printLine(`ZONE=${host.zone}`);
+      printLine(`IP=${host.ip}`);
+      printLine(`STEALTH=${state.stealth ? 'ON' : 'OFF'}`);
+      break;
+
     case 'whoami':
     case 'id':
       printLine(`uid=1000(trainee) gid=1000(zerotrace) host=${host.id} privilege=${host.exploited || host.id === 'localhost' ? 'elevated(sim)' : 'readonly(sim)'}`);
@@ -881,7 +932,17 @@ function runCommand(raw) {
 
     case 'ls': {
       const names = Object.keys(host.files || {});
-      printLine(names.length ? `目录文件：${names.join('   ')}` : '当前主机无可读文件。');
+      if (!names.length) {
+        printLine('当前主机无可读文件。');
+      } else if (arg.includes('-l')) {
+        printLine(`total ${names.length}`);
+        names.forEach((n) => {
+          const perm = n === 'flag.txt' ? '-rw-------' : '-rw-r--r--';
+          printLine(`${perm} 1 root zerotrace  512  ${n}`);
+        });
+      } else {
+        printLine(`目录文件：${names.join('   ')}`);
+      }
       break;
     }
 
