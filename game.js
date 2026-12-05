@@ -390,6 +390,7 @@ const COMMAND_NAMES = [
 function cloneInitialState() {
   return {
     mode: null,
+    storySeen: [],
     xp: 0,
     currentHost: 'localhost',
     trace: 0,
@@ -419,6 +420,7 @@ function loadState() {
     const base = cloneInitialState();
     Object.assign(base, {
       mode: parsed.mode === 'free' ? 'free' : parsed.mode === 'teaching' ? 'teaching' : null,
+      storySeen: Array.isArray(parsed.storySeen) ? parsed.storySeen : [],
       xp: parsed.xp || 0,
       currentHost: parsed.currentHost || 'localhost',
       trace: parsed.trace || 0,
@@ -640,6 +642,10 @@ function renderContextQuickBar() {
 
 function renderNextStepGuide() {
   if (!nextStepGuideEl) return;
+  if (state.mode === 'free') {
+    nextStepGuideEl.innerHTML = '<span><b>自由实践</b> 不设剧情指引与固定顺序。选择任意节点，组合工具完成自己的测试路线。</span>';
+    return;
+  }
   const gw = getHost('gateway-01');
   const cur = getHost(state.currentHost);
   let text = '';
@@ -671,6 +677,28 @@ function renderNextStepGuide() {
     cmd = 'loot';
   }
   nextStepGuideEl.innerHTML = `<span><b>新手引导</b> ${text}</span><button type="button" data-quick-run="${cmd}">执行 ${cmd}</button>`;
+}
+
+const TEACHING_STORY = {
+  'localhost': { title: '序章 · 零号来信', text: '深夜，训练终端收到一封来自“零号安全响应组”的加密委托。虚构企业「星环数据」发现边界网络存在异常，但团队尚未确认风险。导师岚音：先别急着行动。真正的安全分析从理解环境开始。今天，你将以实习分析员身份完成第一次授权靶场演练。' },
+  'gateway-01': { title: '第一章 · 边界之外', text: '导师岚音：这是星环数据的边界网关。它连接 DMZ 与内部网络，是整个故事的第一道门。先观察服务与端口，再判断哪些配置值得关注。记住：发现线索不等于证明风险。' },
+  'web-portal': { title: '第二章 · 门户的暗门', text: '值班工程师发来消息：门户最近上线了新版本，调试功能可能没有关闭。导师岚音：检查暴露面，区分正常业务服务与不该出现在生产环境的入口。' },
+  'mail-relay': { title: '第三章 · 未寄出的邮件', text: '邮件管理员报告中继队列异常。导师岚音：邮件系统不仅要能收发，还必须验证发送者与中继权限。我们需要确认策略是否过宽，并提出防护方案。' },
+  'auth-api': { title: '第四章 · 身份迷雾', text: '内网认证中心出现令牌校验告警。导师岚音：身份系统是信任边界。阅读配置，理解签名算法白名单为何重要，不要把“拿到令牌”误认为“身份可信”。' },
+  'ci-runner': { title: '第五章 · 构建日志', text: '开发团队提交了一份构建日志，其中出现了不该公开的临时信息。导师岚音：自动化流水线也属于生产资产。检查日志与机密管理，思考如何减少凭据暴露窗口。' },
+  'file-nas': { title: '第六章 · 沉默的共享盘', text: '文件管理员发现共享目录权限配置不一致。导师岚音：存储服务的风险常常来自权限边界。确认共享策略，并用最小权限原则给出修复建议。' },
+  'siem-monitor': { title: '第七章 · 告警之眼', text: '安全监控中心记录到多次异常访问尝试。导师岚音：现在换个角度，从防守者视角理解日志、告警与双向认证。监控系统本身也必须受到保护。' },
+  'vault-db': { title: '终章 · 零号轨迹', text: '所有线索最终指向核心密库。导师岚音：最后一关不是追求“进入”，而是证明你理解核心数据的保护要求。完成审计、验证与加固，写下本次演练的防御结论。' },
+};
+
+function showTeachingStory(hostId) {
+  if (state.mode !== 'teaching' || state.storySeen.includes(hostId)) return;
+  const chapter = TEACHING_STORY[hostId];
+  if (!chapter) return;
+  state.storySeen.push(hostId);
+  printLine('━━━━━━━━ ' + chapter.title + ' ━━━━━━━━', 'ok');
+  chapter.text.split(/(?<=[。！？])/).filter(Boolean).forEach((line) => printLine(line));
+  printLine('本章学习目标：观察环境 → 理解风险 → 验证证据 → 提出修复。输入 help、man <命令> 或 explain <术语> 随时查阅。', 'muted');
 }
 
 function renderAcademy() {
@@ -916,12 +944,17 @@ function runCommand(raw) {
     }
 
     case '教程':
-      printLine('【从零开始的 3D 网络渗透流程】');
-      printLine('1. 输入 scan 扫描外围 DMZ，发现 gateway-01。');
-      printLine('2. 输入 connect gateway-01（或点击 3D 节点）进入目标。');
-      printLine('3. 使用 inspect 查看端口，ls / cat 查看文件线索，audit 审计风险。');
-      printLine('4. 自由选择 exploit、defend 或其他命令；不强制按固定顺序行动。');
-      printLine('5. 任务仅供参考。跳过步骤、尝试不同路线都是允许的，操作会产生不同结果。');
+      if (state.mode === 'teaching') {
+        printLine('【剧情教学 · 星环数据授权演练】');
+        printLine('你是零号安全响应组的实习分析员，导师岚音将通过章节剧情带你认识网络、识别风险、验证证据并完成防御复盘。');
+        printLine('每章先阅读剧情简报，再使用命令探索；输入 man <命令> 查看用法，输入 learn <1-10> 补充理论。');
+        printLine('教学关卡会逐步开放，关键操作有学习门槛，目的是帮助你理解每一步的意义。');
+        showTeachingStory(state.currentHost);
+      } else {
+        printLine('【自由实践手册】');
+        printLine('这里没有主线剧情、导师提示或强制步骤。所有虚构节点已开放，你可以任意选择目标、命令和操作顺序。');
+        printLine('建议自行完成：资产发现、服务识别、风险审计、证据验证、防御加固与复盘。任务列表仅作为练习清单。');
+      }
       break;
 
     case 'status': {
@@ -1009,6 +1042,7 @@ function runCommand(raw) {
         scene3d.focusNode(target.id);
       }
       printLine(`已建立模拟会话 -> ${target.id} (${target.ip}) [${target.zone}]`, 'ok');
+      showTeachingStory(target.id);
       break;
     }
 
@@ -1272,9 +1306,12 @@ document.querySelectorAll('[data-mode-choice]').forEach((btn) => {
     if (mode === 'free') state.hosts.forEach((h) => { if (h.id !== 'localhost') h.discovered = true; });
     saveState();
     renderAll();
-    printLine(mode === 'teaching'
-      ? '教学模式已启动：跟随新手引导逐步学习，每个章节都会解释操作原理。'
-      : '自由模式已启动：全部虚构节点开放，目标与行动顺序由你决定。', 'ok');
+    if (mode === 'teaching') {
+      printLine('剧情教学模式已启动：你将加入零号安全响应组，跟随导师岚音完成星环数据授权演练。', 'ok');
+      showTeachingStory('localhost');
+    } else {
+      printLine('自由实践模式已启动：主线剧情关闭，全部虚构节点开放。这里是你的练习场，路线由你决定。', 'ok');
+    }
   });
 });
 document.getElementById('changeModeBtn')?.addEventListener('click', () => {
