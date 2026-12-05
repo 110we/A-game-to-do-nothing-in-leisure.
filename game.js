@@ -89,7 +89,7 @@ const INITIAL_HOSTS = [
     services: ['22/tcp ssh-sim', '80/tcp status-panel'],
     vuln: 'SSH 服务版本横幅暴露（CWE-200，低危；默认口令已禁用）',
     loot: 'FLAG{DMZ_GATEWAY_01} — DMZ 路由表',
-    defense: '禁用默认账户，改用密钥认证并限制管理端口来源 IP。',
+    defense: '隐藏 SSH 版本横幅，保留密钥认证并限制管理端口来源 IP。',
     files: {
       'routes.conf': 'DMZ_SUBNET=10.0.1.0/24\nHOSTS=web-portal(10.0.1.10), mail-relay(10.0.1.15)\nNEXT_HOP=10.0.2.0/24 (CorpNet)',
       'flag.txt': '[需验证权限] FLAG{DMZ_GATEWAY_01}',
@@ -108,12 +108,13 @@ const INITIAL_HOSTS = [
     audited: false,
     exploited: false,
     defended: false,
-    services: ['443/tcp https-portal', '8080/tcp debug-console'],
+    services: ['443/tcp https-portal'],
     vuln: '响应头暴露框架小版本信息（CWE-200，低危；调试控制台已关闭）',
     loot: 'FLAG{DMZ_WEB_02} — 门户配置快照',
-    defense: '生产环境关闭调试路由，配置严格的反向代理白名单。',
+    defense: '移除框架版本响应头，保持调试路由关闭并限制反向代理来源。',
     files: {
-      'app.env': 'AUTH_ENDPOINT=http://auth-api.corp.local:3000\nDEBUG_MODE=true',
+      'app.env': 'AUTH_ENDPOINT=http://auth-api.corp.local:3000\nDEBUG_MODE=false
+EXPOSE_VERSION_HEADER=true',
       'flag.txt': '[需验证权限] FLAG{DMZ_WEB_02}',
     },
   },
@@ -133,7 +134,7 @@ const INITIAL_HOSTS = [
     services: ['25/tcp smtp-sim', '587/tcp submission'],
     vuln: '一个旧子域 SPF 策略记录不完整（低危；邮件中继已限制）',
     loot: 'FLAG{DMZ_MAIL_03} — 运维交接备忘录',
-    defense: '限制 SMTP 中继来源网段，启用 SPF/DKIM/DMARC 校验。',
+    defense: '补齐旧子域 SPF 记录，并持续执行 DKIM/DMARC 对齐检查。',
     files: {
       'memo.txt': '运维提醒：内网 CI 构建机 ci-runner 已上线，请勿在构建脚本中硬编码凭据。',
       'flag.txt': '[需验证权限] FLAG{DMZ_MAIL_03}',
@@ -156,9 +157,9 @@ const INITIAL_HOSTS = [
     services: ['3000/tcp auth-api', '9090/tcp metrics'],
     vuln: 'JWT 时钟偏差容忍窗口偏宽（低危；签名算法白名单已启用）',
     loot: 'FLAG{CORP_AUTH_04} — 只读审计令牌',
-    defense: '强制指定签名算法白名单，并定期轮换签名密钥。',
+    defense: '将时钟偏差窗口收紧至合理范围，保留算法白名单并定期轮换密钥。',
     files: {
-      'jwt.config': 'ALLOWED_ALGS=any (危险配置)\nCORE_VAULT_HOST=vault-db (10.0.9.99)',
+      'jwt.config': 'ALLOWED_ALGS=RS256\nCLOCK_SKEW=300\nCORE_VAULT_HOST=vault-db (10.0.9.99)',
       'flag.txt': '[需验证权限] FLAG{CORP_AUTH_04}',
     },
   },
@@ -178,7 +179,7 @@ const INITIAL_HOSTS = [
     services: ['8081/tcp runner-api', '22/tcp ssh-sim'],
     vuln: '构建日志保留非敏感作业编号（CWE-532，低危；令牌已脱敏）',
     loot: 'FLAG{CORP_CI_05} — 部署流水线清单',
-    defense: '对 CI/CD 机密变量启用自动脱敏与短生命周期 OIDC 令牌。',
+    defense: '按需隐藏非敏感作业编号，持续脱敏机密变量并使用短生命周期 OIDC 令牌。',
     files: {
       'pipeline.log': '[INFO] Deploying to Core Vault...\n[WARN] SIEM monitor active at siem-monitor (10.0.9.10)',
       'flag.txt': '[需验证权限] FLAG{CORP_CI_05}',
@@ -200,7 +201,7 @@ const INITIAL_HOSTS = [
     services: ['445/tcp smb-sim', '2049/tcp nfs-sim'],
     vuln: '共享目录名称元数据可见（低危；匿名读取已关闭）',
     loot: 'FLAG{CORP_NAS_06} — 架构拓扑归档',
-    defense: '关闭匿名共享访问，按部门实施 RBAC 访问控制与传输加密。',
+    defense: '隐藏不必要的共享目录元数据，继续执行 RBAC 访问控制与传输加密。',
     files: {
       'backup_plan.txt': '每日 03:00 同步至核心密库 vault-db，审计日志由 siem-monitor 汇总。',
       'flag.txt': '[需验证权限] FLAG{CORP_NAS_06}',
@@ -223,7 +224,7 @@ const INITIAL_HOSTS = [
     services: ['9200/tcp log-index', '5601/tcp dashboard'],
     vuln: '健康检查端点返回泛化组件状态（低危；管理接口已启用 mTLS）',
     loot: 'FLAG{CORE_SIEM_07} — IDS 规则白皮书',
-    defense: '为 SIEM 采集与管理接口启用 mTLS 双向认证与只追加存储。',
+    defense: '收敛健康检查响应内容，保留 mTLS 双向认证与只追加审计存储。',
     files: {
       'ids_rules.txt': '高风险操作将触发告警追踪值上升；加固本节点后，告警系统将进入正常基线模式。',
       'flag.txt': '[需验证权限] FLAG{CORE_SIEM_07}',
@@ -245,7 +246,7 @@ const INITIAL_HOSTS = [
     services: ['5432/tcp db-sim (内网受限)'],
     vuln: '备份保留策略标签可见（低危；数据权限与审计已加固）',
     loot: 'FLAG{ZERO_TRACE_MASTER} — 靶场终极通关证明',
-    defense: '实施最小权限原则、字段级加密与只追加审计日志。',
+    defense: '隐藏备份保留策略标签，持续执行最小权限、字段加密与只追加审计。',
     files: {
       'vault_audit.txt': '核心密库包含全部模拟合规记录。完成加固后即可宣告全网防御闭环达成。',
       'flag.txt': '[需验证权限] FLAG{ZERO_TRACE_MASTER}',
@@ -1248,7 +1249,7 @@ function runCommand(raw) {
       if (host.id === 'localhost') { printLine('请先连接一个虚构靶机，再运行 flood。', 'warn'); break; }
       if (host.offline) { printLine('目标已宕机。', 'danger'); break; }
       printLine('☠ 高强度压力模拟启动：脆弱服务器无法承受瞬时负载！', 'danger');
-      applyServerStress(host, 100, '高强度压力模拟');
+      applyServerStress(host, 200, '高强度压力模拟');
       break;
 
     case 'reboot': {
