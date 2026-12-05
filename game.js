@@ -1,5 +1,6 @@
 import { CyberRange3D } from './scene3d.js';
 import { ACADEMY_LESSONS, QUIZZES, MAN_PAGES, GLOSSARY } from './academy.js';
+import { PRACTICE_LABS, getPracticeLab } from './practice-labs.js';
 
 const STORAGE_KEY = 'zerotrace_3d_complete_v1';
 
@@ -391,6 +392,8 @@ function cloneInitialState() {
   return {
     mode: null,
     storySeen: [],
+    activePracticeLab: null,
+    completedPracticeLabs: [],
     xp: 0,
     currentHost: 'localhost',
     trace: 0,
@@ -421,6 +424,8 @@ function loadState() {
     Object.assign(base, {
       mode: parsed.mode === 'free' ? 'free' : parsed.mode === 'teaching' ? 'teaching' : null,
       storySeen: Array.isArray(parsed.storySeen) ? parsed.storySeen : [],
+      activePracticeLab: typeof parsed.activePracticeLab === 'string' ? parsed.activePracticeLab : null,
+      completedPracticeLabs: Array.isArray(parsed.completedPracticeLabs) ? parsed.completedPracticeLabs : [],
       xp: parsed.xp || 0,
       currentHost: parsed.currentHost || 'localhost',
       trace: parsed.trace || 0,
@@ -770,6 +775,7 @@ function runCommand(raw) {
       printLine('  whoami / pwd / uname / history - 常用 Linux 基础命令');
       printLine('  audit / exploit / defend - 安全审计 / 漏洞验证 / 3D 防御加固');
       printLine('  stealth / clear-logs     - 开关隐匿代理 / 清理日志降追踪');
+      printLine('  practice list | start <编号或ID> | inspect | submit A/B/C');
       printLine('  loot / missions / map / status / clear');
       break;
 
@@ -794,6 +800,41 @@ function runCommand(raw) {
       printLine(`【${lesson.title}】`, 'ok');
       printLine(`简介：${lesson.summary}`);
       lesson.content.forEach((c) => printLine(`  ${c}`));
+      break;
+    }
+
+    case 'practice': {
+      const [action, ...rest] = args;
+      const value = rest.join(' ').toLowerCase();
+      if (!action || action === 'list') {
+        printLine('【ZERO TRACE 离线实战实验室】原创模拟案例：');
+        PRACTICE_LABS.forEach((lab, i) => printLine(`[${state.completedPracticeLabs.includes(lab.id) ? '✓' : ' '}] ${i+1}. ${lab.id} — ${lab.title} · ${lab.category}`));
+        printLine('practice start <编号或ID> → practice inspect → practice submit A/B/C');
+      } else if (action === 'start') {
+        const lab = getPracticeLab(value) || PRACTICE_LABS[Number(value)-1];
+        if (!lab) { printLine('实验不存在，请先输入 practice list。','warn'); break; }
+        state.activePracticeLab = lab.id;
+        printLine('实验启动：'+lab.title,'ok');
+        printLine(lab.brief);
+        printLine('输入 practice inspect 查看证据。');
+      } else if (action === 'inspect') {
+        const lab = getPracticeLab(state.activePracticeLab);
+        if (!lab) { printLine('请先 practice start <编号或ID>。','warn'); break; }
+        lab.evidence.forEach((line)=>printLine('• '+line));
+        printLine('问题：'+lab.question,'ok');
+        lab.options.forEach((option,i)=>printLine(`${String.fromCharCode(65+i)}. ${option}`));
+        printLine('提交：practice submit A/B/C');
+      } else if (action === 'submit') {
+        const lab = getPracticeLab(state.activePracticeLab);
+        const choice = (rest[0] || '').toUpperCase();
+        if (!lab || !['A','B','C'].includes(choice)) { printLine('用法：practice submit A/B/C，且需先启动实验。','warn'); break; }
+        if (state.completedPracticeLabs.includes(lab.id)) { printLine('该实验已完成。修复建议：'+lab.remediation,'muted'); break; }
+        if (choice.charCodeAt(0)-65 !== lab.answer) { addTrace(3); printLine('判断不正确，请重新检查证据。','warn'); break; }
+        state.completedPracticeLabs.push(lab.id); state.xp += lab.xp;
+        printLine(`✓ 实验通过！模拟证据：${lab.flag} · +${lab.xp} XP`,'ok');
+        printLine('原理：'+lab.explanation);
+        printLine('修复建议：'+lab.remediation);
+      } else printLine('用法：practice list | start <编号或ID> | inspect | submit A/B/C','warn');
       break;
     }
 
