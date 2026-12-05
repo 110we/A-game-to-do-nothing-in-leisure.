@@ -19,6 +19,8 @@ jobs:
           node-version: 22
       - name: Check game JavaScript syntax
         run: node --check game.js
+      - name: Run game integrity tests
+        run: node test_integrity.mjs
       - name: Verify required game files
         run: |
           test -s index.html
