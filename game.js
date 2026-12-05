@@ -598,7 +598,9 @@ function renderAll() {
     .map((h) => {
       const status = h.id === 'localhost'
         ? '本机'
-        : h.defended
+        : h.offline
+          ? '服务器宕机'
+          : h.defended
           ? '已加固'
           : h.exploited
             ? '已验证'
@@ -794,6 +796,7 @@ function runCommand(raw) {
       printLine('  whoami / pwd / uname / history - 常用 Linux 基础命令');
       printLine('  audit / exploit / defend - 安全审计 / 漏洞验证 / 3D 防御加固');
       printLine('  stealth / clear-logs     - 开关隐匿代理 / 清理日志降追踪');
+      printLine('  flood / reboot <主机>    - 压力模拟（服务器崩溃）/ 受限恢复');
       printLine('  practice list | start <编号或ID> | inspect | submit A/B/C');
       printLine('  loot / missions / map / status / clear');
       break;
