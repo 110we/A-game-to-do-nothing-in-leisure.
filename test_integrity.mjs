@@ -26,9 +26,12 @@ assert.deepEqual(missingIds, [], `Missing DOM IDs in index.html: ${missingIds.jo
 console.log(`PASS: ${ACADEMY_LESSONS.length} lessons, ${QUIZZES.length} quizzes, ${Object.keys(GLOSSARY).length} glossary terms, ${idMatches.length} DOM IDs verified.`);
 
 
-// 3. Free-roam design invariants: discovery and actions are not gated by mission order.
-assert.match(gameJs, /自由探索：扫描可发现整个虚构靶场/);
-assert.match(gameJs, /允许跳过 audit 直接尝试验证/);
-assert.match(gameJs, /允许直接加固/);
-assert.match(gameJs, /靶场中不存在主机/);
-console.log('PASS: free-roam progression checks.');
+// 3. Verify the two independent game modes and their rules.
+assert.match(html, /data-mode-choice="teaching"/);
+assert.match(html, /data-mode-choice="free"/);
+assert.match(gameJs, /mode: null/);
+assert.match(gameJs, /state\.mode === 'free'/);
+assert.match(gameJs, /state\.mode === 'teaching'/);
+assert.match(gameJs, /教学模式：请先运行 audit/);
+assert.match(gameJs, /教学模式：请先完成 audit 风险审计和 exploit 验证/);
+console.log('PASS: teaching and free-play mode checks.');
