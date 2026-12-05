@@ -393,6 +393,7 @@ function cloneInitialState() {
   return {
     mode: null,
     teachingGraduated: false,
+    completedTeachingChapters: [],
     storySeen: [],
     activePracticeLab: null,
     completedPracticeLabs: [],
@@ -426,7 +427,8 @@ function loadState() {
     Object.assign(base, {
       mode: parsed.mode === 'free' && parsed.teachingGraduated ? 'free' : parsed.mode === 'teaching' ? 'teaching' : null,
       teachingGraduated: Boolean(parsed.teachingGraduated),
-      storySeen: Array.isArray(parsed.storySeen) ? parsed.storySeen : [],
+      completedTeachingChapters: Array.isArray(parsed.completedTeachingChapters) ? parsed.completedTeachingChapters.filter((id) => ['gateway-01','web-portal','mail-relay','auth-api','ci-runner','file-nas','siem-monitor','vault-db'].includes(id)) : [],
+      storySeen: Array.isArray(parsed.storySeen) ? parsed.storySeen.filter((id) => ['localhost','gateway-01','web-portal','mail-relay','auth-api','ci-runner','file-nas','siem-monitor','vault-db'].includes(id)) : [],
       activePracticeLab: typeof parsed.activePracticeLab === 'string' ? parsed.activePracticeLab : null,
       completedPracticeLabs: Array.isArray(parsed.completedPracticeLabs) ? parsed.completedPracticeLabs : [],
       xp: parsed.xp || 0,
@@ -524,10 +526,22 @@ function addTrace(amount) {
   }
 }
 
+const TEACHING_CHAPTER_HOSTS = ['gateway-01','web-portal','mail-relay','auth-api','ci-runner','file-nas','siem-monitor','vault-db'];
+const TEACHING_STORY_IDS = ['localhost', ...TEACHING_CHAPTER_HOSTS];
+
 function checkTeachingGraduation() {
-  const allHostsHardened = state.hosts.filter((h) => h.id !== 'localhost').every((h) => h.defended);
-  const passed = allHostsHardened && state.solvedQuizzes.length === QUIZZES.length && state.completedPracticeLabs.length === PRACTICE_LABS.length;
-  if (state.mode === 'teaching' && passed && !state.teachingGraduated) { state.teachingGraduated = true; sfx.ok(); printLine('🎓 教学毕业考核通过！8 个章节全部加固、10 道学院测验与 5 项实验全部完成。自由实践模式现已解锁。', 'ok'); saveState(); }
+  const allHostsHardened = TEACHING_CHAPTER_HOSTS.every((id) => getHost(id)?.defended);
+  const allStoriesSeen = TEACHING_STORY_IDS.every((id) => state.storySeen.includes(id));
+  const allChaptersCompleted = TEACHING_CHAPTER_HOSTS.every((id) => state.completedTeachingChapters.includes(id));
+  const allQuizzesPassed = QUIZZES.every((q) => state.solvedQuizzes.includes(q.id));
+  const allLabsCompleted = PRACTICE_LABS.every((lab) => state.completedPracticeLabs.includes(lab.id));
+  const passed = allHostsHardened && allStoriesSeen && allChaptersCompleted && allQuizzesPassed && allLabsCompleted;
+  if (state.mode === 'teaching' && passed && !state.teachingGraduated) {
+    state.teachingGraduated = true;
+    sfx.ok();
+    printLine('🎓 教学毕业考核通过！序章与 8 个章节剧情、8 台主机防御闭环、10 道学院测验及 5 项离线实验全部完成。自由实践模式现已解锁。', 'ok');
+    saveState();
+  }
 }
 
 function applyServerStress(host, amount, reason) {
@@ -557,7 +571,7 @@ function checkMissions() {
 function renderAll() {
   const chosen = Boolean(state.mode);
   if (modeSelectEl) modeSelectEl.hidden = chosen;
-  document.querySelectorAll('[data-mode-choice="free"]').forEach((btn) => { btn.disabled = !state.teachingGraduated; btn.title = state.teachingGraduated ? '教学毕业考核已通过，可以进入自由实践。' : '先完成全部教学章节、10 道学院测验和 5 项离线实验，才能解锁。'; btn.classList.toggle('locked', !state.teachingGraduated); });
+  document.querySelectorAll('[data-mode-choice="free"]').forEach((btn) => { btn.disabled = !state.teachingGraduated; btn.title = state.teachingGraduated ? '教学毕业考核已通过，可以进入自由实践。' : '先完成序章、8 个教学章节、10 道测验和 5 项离线实验，才能解锁。'; btn.classList.toggle('locked', !state.teachingGraduated); });
   if (gameDashboardEl) gameDashboardEl.hidden = !chosen;
   const { current, next } = getRankInfo(state.xp);
   rankEl.textContent = current.name;
@@ -632,6 +646,8 @@ function renderAll() {
   ];
 
   profileStatsEl.innerHTML = `
+    <div class="stat-box"><span>教学章节</span><strong>${state.completedTeachingChapters.length} / ${TEACHING_CHAPTER_HOSTS.length}</strong></div>
+    <div class="stat-box"><span>毕业资格</span><strong>${state.teachingGraduated ? '已解锁自由模式' : '尚未解锁'}</strong></div>
     <div class="stat-box"><span>当前等级</span><strong>LV.${current.level} ${current.name}</strong></div>
     <div class="stat-box"><span>累计经验</span><strong>${state.xp} XP</strong></div>
     <div class="stat-box"><span>已加固节点</span><strong>${defendedCount} / ${totalTargets}</strong></div>
@@ -781,6 +797,13 @@ function runCommand(raw) {
   const lower = cmd.toLowerCase();
   const arg = args.join(' ');
   const host = getHost(state.currentHost);
+  const offlineSafeCommands = new Set(['help', 'man', 'map', 'status', 'clear', 'camera', 'focus', 'reboot', 'stealth']);
+  if (host?.offline && !offlineSafeCommands.has(lower)) {
+    printLine(`当前节点 ${host.id} 已宕机：模拟服务不可用。请返回 localhost 并执行 reboot ${host.id}。`, 'danger');
+    saveState();
+    renderAll();
+    return;
+  }
 
   switch (lower) {
     case 'help':
@@ -798,6 +821,7 @@ function runCommand(raw) {
       printLine('  audit / exploit / defend - 安全审计 / 漏洞验证 / 3D 防御加固');
       printLine('  stealth / clear-logs     - 开关隐匿代理 / 清理日志降追踪');
       printLine('  flood / reboot <主机>    - 压力模拟（服务器崩溃）/ 受限恢复');
+      printLine('  毕业条件：序章+8章剧情、8章防御闭环、10道测验、5项离线实验全部完成。');
       printLine('  practice list | start <编号或ID> | inspect | submit A/B/C');
       printLine('  loot / missions / map / status / clear');
       break;
@@ -1234,6 +1258,10 @@ function runCommand(raw) {
       if (!host.audited || !host.exploited) printLine('你选择了跳过部分检查直接加固。', 'warn');
       host.defended = true;
       host.stability = Math.min(100, host.stability + 18);
+      if (state.mode === 'teaching' && state.storySeen.includes(host.id) && host.audited && host.exploited && !state.completedTeachingChapters.includes(host.id)) {
+        state.completedTeachingChapters.push(host.id);
+        printLine(`✓ 教学章节完成：${TEACHING_STORY[host.id]?.title || host.id}`, 'ok');
+      }
       state.trace = Math.max(0, state.trace - 12);
       sfx.ok();
       if (scene3d) scene3d.triggerBeam('localhost', host.id, 0x22c55e);
@@ -1393,7 +1421,7 @@ document.getElementById('clearBtn')?.addEventListener('click', () => {
 document.querySelectorAll('[data-mode-choice]').forEach((btn) => {
   btn.addEventListener('click', () => {
     const mode = btn.dataset.modeChoice;
-    if (mode === 'free' && !state.teachingGraduated) { printLine('自由实践尚未解锁：请先完成教学模式全部 8 台主机加固、10 道学院测验和 5 项离线实验。', 'warn'); return; }
+    if (mode === 'free' && !state.teachingGraduated) { printLine('自由实践尚未解锁：请先阅读序章与全部 8 章剧情，完成 8 章防御闭环、10 道学院测验和 5 项离线实验。', 'warn'); return; }
     const graduated = state.teachingGraduated;
     state = cloneInitialState();
     state.teachingGraduated = graduated;
