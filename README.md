@@ -87,3 +87,7 @@ python3 -m http.server 8080
 ```
 
 然后访问 `http://localhost:8080`。
+
+## 发行版
+
+- 最新正式发行版：[`v1.0.0`](https://github.com/110we/A-game-to-do-nothing-in-leisure./releases/tag/v1.0.0)（含完整发行包与 `SHA256SUMS.txt` 校验清单）。
